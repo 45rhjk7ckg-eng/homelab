@@ -1,0 +1,143 @@
+# Autorité de certification (AC) interne du lab.
+# Lancé à la demande (création, renouvellement annuel) : ansible-playbook pki.yml -K
+#
+# - La clé de l'AC reste sur le poste d'administration (~/homelab-ca), protégée par une
+#   passphrase, jamais sur le serveur ni dans le dépôt.
+# - La clé du serveur est générée sur le serveur et n'en sort jamais : seule la demande
+#   de signature (CSR) voyage vers le poste d'administration.
+
+- name: Autorité de certification (poste d'administration)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_prompt:
+    - name: ca_passphrase
+      prompt: "Passphrase de l'AC (la 1re fois : choisis-en une solide et garde-la)"
+      private: true
+  vars:
+    ca_dir: "{{ lookup('env', 'HOME') }}/homelab-ca"
+  tasks:
+    - name: Dossier de l'AC (accès réservé)
+      ansible.builtin.file:
+        path: "{{ ca_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Clé privée de l'AC (chiffrée par la passphrase)
+      community.crypto.openssl_privatekey:
+        path: "{{ ca_dir }}/ca.key"
+        type: ECC
+        curve: secp384r1
+        passphrase: "{{ ca_passphrase }}"
+        cipher: auto
+        mode: "0600"
+
+    - name: Le certificat de l'AC existe-t-il ?
+      ansible.builtin.stat:
+        path: "{{ ca_dir }}/ca.crt"
+      register: ca_crt
+
+    - name: Demande pour le certificat racine
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ ca_dir }}/ca.key"
+        privatekey_passphrase: "{{ ca_passphrase }}"
+        common_name: "Homelab Amaury - AC racine"
+        use_common_name_for_san: false
+        basic_constraints: ["CA:TRUE", "pathlen:0"]
+        basic_constraints_critical: true
+        key_usage: [keyCertSign, cRLSign]
+        key_usage_critical: true
+      register: ca_csr
+      when: not ca_crt.stat.exists
+
+    - name: Certificat racine auto-signé (10 ans)
+      community.crypto.x509_certificate:
+        path: "{{ ca_dir }}/ca.crt"
+        csr_content: "{{ ca_csr.csr }}"
+        privatekey_path: "{{ ca_dir }}/ca.key"
+        privatekey_passphrase: "{{ ca_passphrase }}"
+        provider: selfsigned
+        selfsigned_not_after: "+3650d"
+        mode: "0644"
+      when: not ca_crt.stat.exists
+
+    - name: Passphrase transmise au play suivant (jamais affichée)
+      ansible.builtin.set_fact:
+        ca_pass: "{{ ca_passphrase }}"
+      no_log: true
+
+- name: Certificat du serveur signé par l'AC
+  hosts: homelab
+  become: true
+  vars:
+    ca_dir: "{{ lookup('env', 'HOME') }}/homelab-ca"
+    server_ip: "{{ ansible_host }}"
+  tasks:
+    - name: Bibliothèque cryptography (pour générer clé et CSR sur le serveur)
+      ansible.builtin.apt:
+        name: python3-cryptography
+        state: present
+
+    - name: Clé privée du serveur (ne quitte jamais le serveur)
+      community.crypto.openssl_privatekey:
+        path: /etc/ssl/private/homelab.key
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+
+    - name: Demande de signature (CSR) avec l'IP en nom alternatif
+      community.crypto.openssl_csr:
+        path: /etc/ssl/homelab.csr
+        privatekey_path: /etc/ssl/private/homelab.key
+        common_name: "{{ server_ip }}"
+        subject_alt_name: ["IP:{{ server_ip }}"]
+        key_usage: [digitalSignature]
+        key_usage_critical: true
+        extended_key_usage: [serverAuth]
+
+    - name: Lire la CSR
+      ansible.builtin.slurp:
+        src: /etc/ssl/homelab.csr
+      register: server_csr
+
+    - name: Lire le certificat actuel (s'il existe)
+      ansible.builtin.slurp:
+        src: /etc/ssl/certs/homelab.crt
+      register: current_crt
+      failed_when: false
+
+    # Signé sur le poste d'administration : la clé de l'AC ne voyage pas.
+    # Durée 397 jours : au-delà, macOS refuse un certificat serveur.
+    - name: Signer le certificat avec l'AC
+      community.crypto.x509_certificate_pipe:
+        content: "{{ (current_crt.content | default('')) | b64decode if current_crt.content is defined else omit }}"
+        csr_content: "{{ server_csr.content | b64decode }}"
+        provider: ownca
+        ownca_path: "{{ ca_dir }}/ca.crt"
+        ownca_privatekey_path: "{{ ca_dir }}/ca.key"
+        ownca_privatekey_passphrase: "{{ hostvars['localhost']['ca_pass'] }}"
+        ownca_not_after: "+397d"
+      delegate_to: localhost
+      become: false
+      register: signed
+
+    - name: Installer le certificat du serveur
+      ansible.builtin.copy:
+        content: "{{ signed.certificate }}"
+        dest: /etc/ssl/certs/homelab.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Tester la configuration nginx
+        - Recharger nginx
+
+  handlers:
+    - name: Tester la configuration nginx
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Recharger nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
