@@ -1,9 +1,11 @@
 # Détection d'intrusion côté fichiers (Lynis FINT-4350, HRDN-7230).
 # Sans les paquets « recommandés » : pas de serveur mail installé en douce.
 
+# aide-common (configuration, aideinit, vérification quotidienne) n'est qu'un « recommandé »
+# de aide : il faut le demander explicitement.
 - name: Installer AIDE et rkhunter
   ansible.builtin.apt:
-    name: [aide, rkhunter]
+    name: [aide, aide-common, rkhunter]
     state: present
     install_recommends: false
 
