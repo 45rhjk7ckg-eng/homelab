@@ -1,0 +1,7 @@
+# Aucun secret dans ce dépôt
+*.key
+*.pem
+id_*
+password
+*.password
+.env

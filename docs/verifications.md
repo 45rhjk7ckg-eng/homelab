@@ -1,0 +1,93 @@
+# Vérifications
+
+Chaque brique a été testée après sa mise en place. Commandes lancées et résultats obtenus (6 décembre 2026).
+
+## SSH post-quantique
+
+Côté serveur, ML-KEM est proposé en premier :
+
+```
+$ sudo sshd -T | grep kexalgorithms
+kexalgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,...
+```
+
+De bout en bout, depuis le poste d'administration (OpenSSH Homebrew) :
+
+```
+$ ssh -v amaury@192.168.64.2 2>&1 | grep -i "kex: algorithm"
+debug1: kex: algorithm: mlkem768x25519-sha256
+```
+
+Avec le client SSH d'origine de macOS (plus ancien), la négociation retombait sur `sntrup761x25519-sha512`, également hybride post-quantique.
+
+## Authentification par clé uniquement
+
+```
+$ ssh -o PubkeyAuthentication=no amaury@192.168.64.2
+amaury@192.168.64.2: Permission denied (publickey).
+```
+
+La clé ed25519 du client est protégée par une phrase de passe (`ssh-keygen -y` la demande).
+
+## HTTPS post-quantique
+
+```
+$ openssl s_client -connect localhost:443 -groups X25519MLKEM768 </dev/null 2>/dev/null | grep -i group
+Negotiated TLS1.3 group: X25519MLKEM768
+```
+
+Redirection HTTP vers HTTPS :
+
+```
+$ curl -I http://localhost
+HTTP/1.1 301 Moved Permanently
+Location: https://localhost/
+```
+
+## Pare-feu
+
+```
+$ sudo ufw status verbose
+Status: active
+Default: deny (incoming), allow (outgoing), disabled (routed)
+22/tcp (OpenSSH)        ALLOW IN    Anywhere
+80/tcp (Nginx HTTP)     ALLOW IN    Anywhere
+443/tcp (Nginx HTTPS)   ALLOW IN    Anywhere
+```
+
+## fail2ban
+
+Configuration chargée :
+
+```
+$ sudo fail2ban-client -d | grep -i "sshd.*bantime"
+['set', 'sshd', 'bantime', '1h']
+['set', 'sshd', 'bantime.increment', True]
+['set', 'sshd', 'bantime.multipliers', '1 6 24 168 672']
+['set', 'sshd', 'bantime.maxtime', '5w']
+['set', 'sshd', 'bantime.overalljails', True]
+```
+
+Un ban manuel (`banip`) applique toujours la durée de base (3600 s) : l'escalade ne joue que sur les bans déclenchés par de vrais échecs de connexion. Test en conditions réelles prévu depuis une seconde machine.
+
+## Sauvegarde et restauration
+
+```
+$ sudo restic -r /srv/backup/restic --password-file /root/.restic/password snapshots
+ID        Time                 Host           Tags  Paths     Size
+992cf564  2026-12-06 13:34:09  serveurubuntu  auto  /etc      2.554 MiB
+                                                    /var/www
+
+$ sudo restic ... restore latest --target /tmp/restore --include /var/www
+$ sudo diff -r /var/www /tmp/restore/var/www && echo "RESTAURATION OK"
+RESTAURATION OK
+```
+
+## Supervision
+
+```
+$ sudo ss -tlnp | grep 19999
+LISTEN 0  4096  127.0.0.1:19999  0.0.0.0:*  users:(("netdata",...))
+```
+
+Netdata n'écoute qu'en local ; le tableau de bord s'ouvre via le tunnel SSH. Limites de stockage vérifiées dans l'onglet Database : 256 / 192 / 128 Mo.

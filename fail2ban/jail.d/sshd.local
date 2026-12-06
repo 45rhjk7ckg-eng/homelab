@@ -1,0 +1,22 @@
+# /etc/fail2ban/jail.d/sshd.local
+# Bans progressifs : chaque récidive allonge la punition.
+
+[sshd]
+enabled  = true
+backend  = systemd
+
+# 3 échecs en 10 minutes => ban
+maxretry = 3
+findtime = 10m
+
+# Durée de base, puis multiplicateurs à chaque récidive :
+# 1 h -> 6 h -> 1 jour -> 1 semaine -> 4 semaines (plafond 5 semaines)
+bantime  = 1h
+bantime.increment    = true
+bantime.multipliers  = 1 6 24 168 672
+bantime.maxtime      = 5w
+# Une récidive compte même si elle vise une autre jail
+bantime.overalljails = true
+
+# Jamais bannis : la machine elle-même et le poste d'administration
+ignoreip = 127.0.0.1/8 ::1 192.168.64.1

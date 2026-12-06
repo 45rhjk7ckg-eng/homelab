@@ -1,0 +1,6 @@
+# /etc/fail2ban/fail2ban.local
+# Historique des bans conservé 6 semaines (défaut : 1 jour).
+# Sans ça, l'escalade repartirait de zéro au bout de 24 h.
+
+[Definition]
+dbpurgeage = 6w

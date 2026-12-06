@@ -1,0 +1,5 @@
+// /etc/apt/apt.conf.d/20auto-upgrades
+// Mise à jour quotidienne de la liste des paquets et installation automatique
+// des correctifs de sécurité (unattended-upgrades).
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
