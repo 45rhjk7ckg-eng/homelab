@@ -24,6 +24,10 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - nginx en **TLS 1.3 uniquement**, groupe d'échange de clés **`X25519MLKEM768`** (repli X25519 pour les clients plus anciens).
 - Tout le HTTP est **redirigé en 301** vers HTTPS.
 - Fichiers : [`nginx/homelab-https`](nginx/homelab-https), [`nginx/default`](nginx/default)
+- **Autorité de certification interne** ([`ansible/pki.yml`](ansible/pki.yml)) : le certificat du serveur est signé par l'AC du lab, approuvée sur le poste d'administration (plus d'alerte navigateur).
+  - La clé de l'AC reste sur le poste d'administration, chiffrée par une passphrase ; elle n'est ni sur le serveur ni dans le dépôt.
+  - La clé du serveur (ECC P-256) est générée sur le serveur et n'en sort jamais : seule la CSR voyage, signée sur le poste d'admin.
+  - Certificat de 397 jours avec l'IP en nom alternatif (limite imposée par macOS), renouvelé en relançant le playbook.
 
 ### 3. Pare-feu
 - **ufw** : tout est refusé en entrée par défaut ; seuls 22 (SSH), 80 (redirection) et 443 (HTTPS) sont ouverts.
@@ -104,7 +108,7 @@ Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 
 - [ ] Envoyer les sauvegardes sur une **autre machine** : elles sont pour l'instant sur le même disque que le serveur.
 - [ ] Tester l'escalade fail2ban avec de **vraies tentatives** depuis une seconde machine.
-- [ ] Remplacer le certificat auto-signé si le serveur reçoit un nom de domaine.
+- [x] Remplacer le certificat auto-signé : autorité de certification interne.
 - [ ] Migration sur l'IdeaPad 330 (Vaultwarden en usage réel), puis VPN WireGuard et une sonde de disponibilité (Uptime Kuma).
 - [ ] Tester la jail fail2ban de Vaultwarden avec de vrais échecs de connexion.
 
