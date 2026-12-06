@@ -18,6 +18,8 @@
     state: started
     enabled: true
   loop: [acct, auditd]
+  # En essai à blanc, les paquets ne sont pas réellement installés : le service n'existe pas encore.
+  ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Bannière légale (console et SSH)
   ansible.builtin.copy:
