@@ -1,0 +1,32 @@
+- name: Installer restic et sqlite3
+  ansible.builtin.apt:
+    name: [restic, sqlite3]
+    state: present
+
+# Le mot de passe du dépôt restic n'est jamais versionné : on vérifie seulement qu'il existe.
+- name: Vérifier la présence du mot de passe restic
+  ansible.builtin.stat:
+    path: /root/.restic/password
+  register: restic_password
+
+- name: Arrêter si le mot de passe restic manque
+  ansible.builtin.assert:
+    that: restic_password.stat.exists and restic_password.stat.mode == '0600'
+    fail_msg: "Créer /root/.restic/password (chmod 600) avant de lancer ce rôle."
+    quiet: true
+
+- name: Script de sauvegarde
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../backup/backup.sh"
+    dest: /usr/local/bin/backup.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Sauvegarde chaque nuit à 3 h 30
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../backup/cron.d-backup"
+    dest: /etc/cron.d/backup
+    owner: root
+    group: root
+    mode: "0644"

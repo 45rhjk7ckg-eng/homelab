@@ -12,3 +12,4 @@
     - nginx
     - netdata
     - vaultwarden
+    - backup
