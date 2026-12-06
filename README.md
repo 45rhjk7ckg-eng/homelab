@@ -1,6 +1,8 @@
 # Homelab : serveur Linux durci et post-quantique
 
-Serveur Ubuntu monté pour pratiquer l'administration système et réseau : sécurisation des accès, chiffrement, pare-feu, sauvegardes et supervision. Chaque brique est configurée, puis vérifiée par un test (voir [docs/verifications.md](docs/verifications.md)).
+Serveur Ubuntu monté pour pratiquer l'administration système et réseau : sécurisation des accès, chiffrement, pare-feu, sauvegardes et supervision. Chaque brique est configurée, puis vérifiée par un test (voir [docs/verifications.md](docs/verifications.md)), et **tout le serveur est décrit en code Ansible** : il se reconstruit en une commande.
+
+**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 11 rôles Ansible idempotents · fail2ban à bans progressifs · AIDE, rkhunter, auditd · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
 
 ## Environnement
 
@@ -18,6 +20,9 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - **Échange de clés `mlkem768x25519-sha256`** : hybride ML-KEM (standard post-quantique du NIST) + X25519. Protège contre le « stocker maintenant, déchiffrer plus tard ».
 - Connexion **par clé ed25519 uniquement**, clé protégée par phrase de passe.
 - **Mots de passe et connexion root désactivés.**
+- Renforcement Lynis : 3 tentatives maximum, 2 sessions par connexion, journal `VERBOSE` (empreinte de la clé à chaque connexion), sessions mortes coupées, pas de transfert X11 ni d'agent, redirection de ports limitée au sens local (tunnel Netdata).
+- **Bannière légale** affichée avant l'authentification (art. 323-1 du Code pénal).
+- Port 22 conservé volontairement : changer de port n'est pas une protection, fail2ban s'en charge.
 - Fichier : [`ssh/01-durcissement.conf`](ssh/01-durcissement.conf)
 
 ### 2. HTTPS post-quantique
@@ -42,7 +47,8 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - Fichier : [`apt/20auto-upgrades`](apt/20auto-upgrades)
 
 ### 6. Sauvegardes
-- **restic** : sauvegardes chiffrées, dédupliquées et incrémentales de `/etc` et `/var/www`, chaque nuit à 3 h 30.
+- **restic** : sauvegardes chiffrées, dédupliquées et incrémentales de `/etc`, `/var/www` et `/opt/vaultwarden`, chaque nuit à 3 h 30.
+- Ancienne sauvegarde manuelle (archives `tar` non chiffrées, en doublon) repérée lors de l'audit et **retirée par Ansible**.
 - Rétention : 7 quotidiennes, 4 hebdomadaires, 6 mensuelles.
 - **Restauration testée** et comparée à l'original (`diff -r`).
 - Fichiers : [`backup/`](backup/)
@@ -64,7 +70,18 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - Fichiers : [`vaultwarden/compose.yaml`](vaultwarden/compose.yaml), [`nginx/homelab-https`](nginx/homelab-https), [`nginx/websocket-map.conf`](nginx/websocket-map.conf), [`fail2ban/filter.d/vaultwarden.local`](fail2ban/filter.d/vaultwarden.local), [`fail2ban/jail.d/vaultwarden.local`](fail2ban/jail.d/vaultwarden.local), [`backup/backup.sh`](backup/backup.sh)
 - En phase de test : seuls des mots de passe fictifs y sont stockés tant que les sauvegardes restent sur le même disque.
 
-### 9. Infrastructure as Code : Ansible
+### 9. Durcissement système et détection
+- **Noyau** : une vingtaine de paramètres `sysctl` CIS (adresses noyau masquées, redirections ICMP refusées, paquets suspects journalisés, eBPF réservé à root). Le transfert IP reste actif pour Docker.
+- **Modules bloqués** : stockage USB, FireWire, protocoles DCCP, SCTP, RDS, TIPC.
+- **Mots de passe** : qualité imposée (`pam_pwquality`), expiration à 1 an, umask 027, `/tmp` privé par session.
+- **AIDE** : empreinte de référence de chaque fichier système, comparée chaque jour (dossiers qui changent en permanence exclus pour éviter les fausses alertes).
+- **rkhunter** : recherche quotidienne de rootkits, base mise à jour après chaque `apt`.
+- **auditd** : trace les modifications des comptes, de `sudoers`, de SSH, nginx, fail2ban et ufw, **toute lecture** du secret restic et des clés TLS, le chargement de modules noyau, et chaque commande lancée en root par un humain (avec son compte d'origine, même après `sudo`). Recherche : `sudo ausearch -k <clé> -i`.
+- **AppArmor** actif.
+- Paquets installés **sans les « recommandés »** quand c'est possible : pas de serveur mail ajouté en douce.
+- Fichiers : [`hardening/`](hardening/)
+
+### 10. Infrastructure as Code : Ansible
 Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste d'administration (Mac) en SSH.
 
 | Rôle | Ce qu'il garantit |
@@ -79,6 +96,11 @@ Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste
 | `backup` | restic + cron ; vérifie que le secret existe (chmod 600) **sans jamais le versionner** |
 | `hardening` | Recommandations Lynis : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, mots de passe, auditd |
 | `integrity` | AIDE (empreinte des fichiers système, contrôle quotidien) et rkhunter (rootkits), sans paquets superflus |
+| `audit` | Règles auditd (comptes, SSH, services, secrets, modules, commandes root) et AppArmor actif |
+
+Playbook séparé [`pki.yml`](ansible/pki.yml) pour l'autorité de certification (lancé à la création et au renouvellement annuel).
+
+**Méthode à chaque changement** : essai à blanc `--check --diff`, lecture des écarts, application, puis second passage pour vérifier `changed=0`. Les tests de configuration (`sshd -t`, `nginx -t`, `fail2ban-client -t`) s'exécutent **avant** tout rechargement : une erreur bloque l'application, le service reste en ligne.
 
 ```sh
 cd ansible
@@ -88,7 +110,7 @@ ansible-playbook site.yml -K                  # application
 
 **Idempotence vérifiée** : un second passage donne `changed=0`. Les fichiers déployés sont ceux des dossiers du dépôt (une seule source de vérité), et la configuration faite à la main a été reprise sans aucun écart de réglage.
 
-### 10. Audit de sécurité
+### 11. Audit de sécurité
 Score **Lynis** (indice de durcissement) suivi à chaque étape :
 
 | Date | Étape | Score |
@@ -96,6 +118,7 @@ Score **Lynis** (indice de durcissement) suivi à chaque étape :
 | 06/12/2026 | Point de départ (SSH, ufw, fail2ban, sauvegardes, Vaultwarden) | 67/100 |
 | 06/12/2026 | Rôle `hardening` : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, politique de mots de passe, auditd | 80/100 |
 | 06/12/2026 | Rôle `integrity` : AIDE (intégrité des fichiers) + rkhunter (rootkits) | **82/100** |
+| 06/12/2026 | Rôle `audit` : règles auditd (utiles en cas d'incident, peu comptées par Lynis) | 82/100 |
 
 Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 
@@ -105,10 +128,18 @@ Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 - **Pourquoi `01-` devant le fichier SSH ?** sshd retient la première valeur lue ; le préfixe passe avant le `50-cloud-init.conf` d'Ubuntu, qui peut réactiver les mots de passe.
 - **Pourquoi un tunnel SSH pour Netdata ?** Moins de ports ouverts, et l'accès hérite de la sécurité de SSH (clé + ML-KEM).
 - **Pourquoi Ansible ?** Reconstruire le serveur en une commande (migration vers l'IdeaPad, reprise après sinistre), garder un historique de chaque changement, et ne plus configurer à la main.
+- **Pourquoi la clé de l'AC hors du serveur ?** Un serveur compromis ne doit pas pouvoir signer de faux certificats : seule la demande de signature voyage.
+- **Pourquoi des règles d'audit qui ne font pas monter le score ?** Le score mesure la prévention ; l'audit sert le jour de l'incident, pour savoir qui a fait quoi et quand.
 - **Pourquoi tester la restauration ?** Une sauvegarde jamais restaurée n'est pas une sauvegarde.
 - **Pourquoi nginx devant Vaultwarden plutôt qu'un port Docker ?** Un seul point d'entrée HTTPS (post-quantique), des en-têtes qui transmettent la vraie IP du client, et un trafic qui reste soumis à ufw et fail2ban.
 
 ## Limites connues et suite
+
+- [ ] **Sauvegardes 3-2-1** : copie chiffrée vers Backblaze B2, puis sauvegardes immuables (verrou de 30 jours contre les rançongiciels).
+- [ ] Le serveur est éteint la nuit tant qu'il tourne sur le Mac : sauvegarde lancée à la main en fin de séance (`ansible vm -K -b -a /usr/local/bin/backup.sh`) en attendant l'IdeaPad allumé en continu.
+- [ ] Atteindre **Lynis ≥ 90** et le profil **CIS niveau 2** : clé physique FIDO2 pour SSH, Docker verrouillé (images figées, lecture seule, scan Trivy), disque chiffré LUKS (réinstallation reconstruite par Ansible, chronométrée).
+- [ ] Journaux centralisés et détection (Wazuh), alertes de supervision par mail.
+- [ ] Windows Server avec Active Directory sur Proxmox, serveur Ubuntu joint au domaine.
 
 - [ ] Envoyer les sauvegardes sur une **autre machine** : elles sont pour l'instant sur le même disque que le serveur.
 - [ ] Tester l'escalade fail2ban avec de **vraies tentatives** depuis une seconde machine.
