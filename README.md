@@ -60,11 +60,43 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - Fichiers : [`vaultwarden/compose.yaml`](vaultwarden/compose.yaml), [`nginx/homelab-https`](nginx/homelab-https), [`nginx/websocket-map.conf`](nginx/websocket-map.conf), [`fail2ban/filter.d/vaultwarden.local`](fail2ban/filter.d/vaultwarden.local), [`fail2ban/jail.d/vaultwarden.local`](fail2ban/jail.d/vaultwarden.local), [`backup/backup.sh`](backup/backup.sh)
 - En phase de test : seuls des mots de passe fictifs y sont stockés tant que les sauvegardes restent sur le même disque.
 
+### 9. Infrastructure as Code : Ansible
+Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste d'administration (Mac) en SSH.
+
+| Rôle | Ce qu'il garantit |
+|---|---|
+| `ssh` | Clé uniquement, pas de root ; `sshd -t` avant tout rechargement |
+| `firewall` | ufw : refus par défaut, 22/80/443 ouverts (règles posées avant l'activation) |
+| `updates` | Correctifs de sécurité automatiques |
+| `fail2ban` | Bans progressifs SSH + Vaultwarden ; `fail2ban-client -t` avant rechargement |
+| `nginx` | TLS 1.3 post-quantique, reverse proxy ; `nginx -t` avant rechargement |
+| `netdata` | Écoute locale uniquement, historique plafonné (modifié réglage par réglage) |
+| `vaultwarden` | Fichier compose et conteneur ; recréé seulement si la config change |
+| `backup` | restic + cron ; vérifie que le secret existe (chmod 600) **sans jamais le versionner** |
+
+```sh
+cd ansible
+ansible-playbook site.yml --check --diff -K   # essai à blanc : ce qui changerait
+ansible-playbook site.yml -K                  # application
+```
+
+**Idempotence vérifiée** : un second passage donne `changed=0`. Les fichiers déployés sont ceux des dossiers du dépôt (une seule source de vérité), et la configuration faite à la main a été reprise sans aucun écart de réglage.
+
+### 10. Audit de sécurité
+Score **Lynis** (indice de durcissement) suivi à chaque étape :
+
+| Date | Étape | Score |
+|---|---|---|
+| 06/12/2026 | Point de départ (SSH, ufw, fail2ban, sauvegardes, Vaultwarden) | 67/100 |
+
+Objectif : **≥ 90/100** et profil **CIS niveau 2**.
+
 ## Choix et raisons
 
 - **Pourquoi le post-quantique maintenant ?** Un attaquant peut enregistrer aujourd'hui un trafic chiffré pour le déchiffrer plus tard avec un ordinateur quantique. Les échanges de clés hybrides couvrent ce risque sans rien perdre en sécurité classique, et sont déjà le réglage par défaut des versions récentes d'OpenSSH et d'OpenSSL.
 - **Pourquoi `01-` devant le fichier SSH ?** sshd retient la première valeur lue ; le préfixe passe avant le `50-cloud-init.conf` d'Ubuntu, qui peut réactiver les mots de passe.
 - **Pourquoi un tunnel SSH pour Netdata ?** Moins de ports ouverts, et l'accès hérite de la sécurité de SSH (clé + ML-KEM).
+- **Pourquoi Ansible ?** Reconstruire le serveur en une commande (migration vers l'IdeaPad, reprise après sinistre), garder un historique de chaque changement, et ne plus configurer à la main.
 - **Pourquoi tester la restauration ?** Une sauvegarde jamais restaurée n'est pas une sauvegarde.
 - **Pourquoi nginx devant Vaultwarden plutôt qu'un port Docker ?** Un seul point d'entrée HTTPS (post-quantique), des en-têtes qui transmettent la vraie IP du client, et un trafic qui reste soumis à ufw et fail2ban.
 
