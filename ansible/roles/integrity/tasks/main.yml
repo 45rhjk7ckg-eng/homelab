@@ -1,0 +1,39 @@
+# Détection d'intrusion côté fichiers (Lynis FINT-4350, HRDN-7230).
+# Sans les paquets « recommandés » : pas de serveur mail installé en douce.
+
+- name: Installer AIDE et rkhunter
+  ansible.builtin.apt:
+    name: [aide, rkhunter]
+    state: present
+    install_recommends: false
+
+# --- AIDE : empreinte de référence de chaque fichier système, comparée chaque jour ---
+- name: Exclusions AIDE (dossiers qui changent en permanence)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../hardening/aide-homelab.conf"
+    dest: /etc/aide/aide.conf.d/99_aide_homelab
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Créer la base de référence AIDE (première fois uniquement, quelques minutes)
+  ansible.builtin.command: aideinit -y -f
+  args:
+    creates: /var/lib/aide/aide.db
+  async: 1800
+  poll: 15
+
+# --- rkhunter : recherche de rootkits et de binaires système modifiés ---
+- name: Scan rkhunter quotidien et base mise à jour après chaque apt
+  ansible.builtin.lineinfile:
+    path: /etc/default/rkhunter
+    regexp: "^{{ item.key }}="
+    line: '{{ item.key }}="{{ item.value }}"'
+  loop:
+    - { key: CRON_DAILY_RUN, value: "true" }
+    - { key: APT_AUTOGEN, value: "true" }
+
+- name: Empreintes de référence rkhunter (première fois uniquement)
+  ansible.builtin.command: rkhunter --propupd --nocolors
+  args:
+    creates: /var/lib/rkhunter/db/rkhunter.dat
