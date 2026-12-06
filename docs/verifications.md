@@ -118,3 +118,28 @@ a287a407  2026-12-06 14:15:22  serveurubuntu  auto  /etc               3.145 MiB
                                                     /opt/vaultwarden
                                                     /var/www
 ```
+
+## Ansible : idempotence (06/12/2026)
+```sh
+cd ansible && ansible-playbook site.yml -K
+```
+Résultat : second passage `ok=43 changed=0 failed=0` : le serveur est exactement conforme au code.
+
+## Autorité de certification interne (06/12/2026)
+- `https://192.168.64.2` et `https://192.168.64.2/vault/` s'ouvrent **sans alerte** dans Chrome après approbation de l'AC sur le poste d'administration.
+- Second passage de `pki.yml` : aucun nouveau certificat émis pour le serveur.
+
+## SSH renforcé (06/12/2026)
+- Nouvelle connexion depuis un autre onglet : bannière légale affichée, connexion par clé acceptée (la session de secours était restée ouverte pendant l'application).
+
+## Audit Lynis (06/12/2026)
+```sh
+ansible vm -K -b -m shell -a "lynis audit system --quiet > /dev/null; grep hardening_index /var/log/lynis-report.dat"
+```
+Résultat : 67 → 80 (rôle `hardening`) → **82** (rôle `integrity`).
+
+## Journal d'audit (06/12/2026)
+```sh
+ansible vm -K -b -a "ausearch -k commandes_admin -i --just-one"
+```
+Résultat : la commande lancée via Ansible apparaît avec `auid=amaury` (compte d'origine conservé malgré le passage en root).
