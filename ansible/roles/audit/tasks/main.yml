@@ -1,0 +1,15 @@
+# Règles auditd (Lynis ACCT-9630). auditd est installé par le rôle hardening.
+- name: Règles d'audit du homelab
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../hardening/50-homelab.rules"
+    dest: /etc/audit/rules.d/50-homelab.rules
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Charger les règles d'audit
+
+- name: AppArmor actif (contrôle d'accès obligatoire du noyau)
+  ansible.builtin.service:
+    name: apparmor
+    state: started
+    enabled: true
