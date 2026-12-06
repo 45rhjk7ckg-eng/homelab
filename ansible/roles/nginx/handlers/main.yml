@@ -1,0 +1,9 @@
+# nginx -t vérifie la syntaxe : si elle échoue, pas de rechargement, le site reste en ligne.
+- name: Tester la configuration nginx
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Recharger nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded

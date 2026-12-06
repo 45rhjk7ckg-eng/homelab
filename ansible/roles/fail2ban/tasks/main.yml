@@ -1,0 +1,27 @@
+- name: Installer fail2ban
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+
+# Mêmes fichiers que le dossier fail2ban/ du dépôt
+- name: Déployer la configuration fail2ban (bans progressifs)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../fail2ban/{{ item }}"
+    dest: "/etc/fail2ban/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - fail2ban.local
+    - jail.d/sshd.local
+    - jail.d/vaultwarden.local
+    - filter.d/vaultwarden.local
+  notify:
+    - Tester la configuration fail2ban
+    - Recharger fail2ban
+
+- name: fail2ban actif au démarrage
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true

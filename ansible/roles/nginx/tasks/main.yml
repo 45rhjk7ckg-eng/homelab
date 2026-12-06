@@ -1,0 +1,47 @@
+- name: Installer nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Redirection HTTP vers HTTPS
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../nginx/default"
+    dest: /etc/nginx/sites-available/default
+    owner: root
+    group: root
+    mode: "0644"
+  notify: [Tester la configuration nginx, Recharger nginx]
+
+- name: Site HTTPS post-quantique + reverse proxy Vaultwarden
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../nginx/homelab-https"
+    dest: /etc/nginx/sites-available/homelab-https
+    owner: root
+    group: root
+    mode: "0644"
+  notify: [Tester la configuration nginx, Recharger nginx]
+
+- name: Map WebSocket
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../nginx/websocket-map.conf"
+    dest: /etc/nginx/conf.d/websocket-map.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: [Tester la configuration nginx, Recharger nginx]
+
+- name: Activer les sites
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ item }}"
+    dest: "/etc/nginx/sites-enabled/{{ item }}"
+    state: link
+  loop:
+    - default
+    - homelab-https
+  notify: [Tester la configuration nginx, Recharger nginx]
+
+- name: nginx actif au démarrage
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
