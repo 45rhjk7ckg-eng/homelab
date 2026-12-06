@@ -1,0 +1,11 @@
+# Même fichier que dans le dossier ssh/ du dépôt : une seule source de vérité.
+- name: Durcissement SSH (clé uniquement, pas de connexion root)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../ssh/01-durcissement.conf"
+    dest: /etc/ssh/sshd_config.d/01-durcissement.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Tester la configuration SSH
+    - Recharger SSH

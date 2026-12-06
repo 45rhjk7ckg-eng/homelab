@@ -1,0 +1,10 @@
+# Playbook principal : décrit tout le serveur en code.
+# Essai à blanc : ansible-playbook site.yml --check --diff -K
+# Application   : ansible-playbook site.yml -K
+- name: Configuration du homelab
+  hosts: homelab
+  become: true
+  roles:
+    - ssh
+    - firewall
+    - updates

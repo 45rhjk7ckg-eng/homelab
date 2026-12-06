@@ -1,0 +1,5 @@
+# Profils ufw autorisés en entrée : 22 (SSH), 80 (redirection), 443 (HTTPS)
+ufw_allowed_apps:
+  - OpenSSH
+  - Nginx HTTP
+  - Nginx HTTPS

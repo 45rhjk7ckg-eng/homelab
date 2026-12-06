@@ -1,0 +1,12 @@
+- name: Installer unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+- name: Mises à jour de sécurité automatiques chaque jour
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../apt/20auto-upgrades"
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"

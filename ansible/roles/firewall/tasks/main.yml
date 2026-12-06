@@ -1,0 +1,15 @@
+# Les règles d'abord, l'activation ensuite : jamais de pare-feu actif sans la règle SSH.
+- name: Autoriser les services exposés
+  community.general.ufw:
+    rule: allow
+    name: "{{ item }}"
+  loop: "{{ ufw_allowed_apps }}"
+
+- name: Tout refuser en entrée par défaut
+  community.general.ufw:
+    direction: incoming
+    default: deny
+
+- name: Activer le pare-feu
+  community.general.ufw:
+    state: enabled
