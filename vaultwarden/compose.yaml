@@ -1,0 +1,21 @@
+# /opt/vaultwarden/compose.yaml
+# Vaultwarden : serveur compatible Bitwarden (gestionnaire de mots de passe).
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      # Servi en sous-chemin derrière nginx (HTTPS post-quantique)
+      DOMAIN: "https://192.168.64.2/vault"
+      # Inscriptions fermées une fois le compte créé
+      SIGNUPS_ALLOWED: "false"
+      # Log lu par fail2ban (jail vaultwarden)
+      LOG_FILE: "/data/vaultwarden.log"
+    volumes:
+      - ./data:/data
+    ports:
+      # Lié à 127.0.0.1 : Docker contourne ufw, un port publié sur 0.0.0.0
+      # serait ouvert au réseau malgré le pare-feu. Seul nginx y accède.
+      - "127.0.0.1:8080:80"

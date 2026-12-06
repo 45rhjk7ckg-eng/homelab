@@ -49,19 +49,32 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - Stockage de l'historique plafonné (~580 Mo).
 - Fichier : [`netdata/netdata.conf`](netdata/netdata.conf)
 
+### 8. Projet hébergé : Vaultwarden (gestionnaire de mots de passe)
+- Serveur compatible **Bitwarden** (applis officielles iPhone, Mac, extension navigateur), lancé avec **Docker Compose**.
+- Publié uniquement sur `127.0.0.1:8080` : **Docker contourne ufw**, un port publié normalement serait ouvert au réseau malgré le pare-feu. Seul nginx y accède.
+- Servi par le **reverse proxy nginx** sur `https://192.168.64.2/vault/`, donc en **TLS 1.3 post-quantique**, avec WebSocket pour la synchronisation en temps réel.
+- Certificat du lab ajouté aux certificats de confiance du poste d'administration (Vaultwarden exige une connexion reconnue comme sûre).
+- **Inscriptions fermées** après la création du compte.
+- **Jail fail2ban dédiée** avec les mêmes bans progressifs que SSH (le ban s'applique car le trafic passe par nginx, sur l'hôte).
+- **Sauvegardé chaque nuit** : copie cohérente de la base SQLite (`sqlite3 .backup`) avant le passage de restic.
+- Fichiers : [`vaultwarden/compose.yaml`](vaultwarden/compose.yaml), [`nginx/homelab-https`](nginx/homelab-https), [`nginx/websocket-map.conf`](nginx/websocket-map.conf), [`fail2ban/filter.d/vaultwarden.local`](fail2ban/filter.d/vaultwarden.local), [`fail2ban/jail.d/vaultwarden.local`](fail2ban/jail.d/vaultwarden.local), [`backup/backup.sh`](backup/backup.sh)
+- En phase de test : seuls des mots de passe fictifs y sont stockés tant que les sauvegardes restent sur le même disque.
+
 ## Choix et raisons
 
 - **Pourquoi le post-quantique maintenant ?** Un attaquant peut enregistrer aujourd'hui un trafic chiffré pour le déchiffrer plus tard avec un ordinateur quantique. Les échanges de clés hybrides couvrent ce risque sans rien perdre en sécurité classique, et sont déjà le réglage par défaut des versions récentes d'OpenSSH et d'OpenSSL.
 - **Pourquoi `01-` devant le fichier SSH ?** sshd retient la première valeur lue ; le préfixe passe avant le `50-cloud-init.conf` d'Ubuntu, qui peut réactiver les mots de passe.
 - **Pourquoi un tunnel SSH pour Netdata ?** Moins de ports ouverts, et l'accès hérite de la sécurité de SSH (clé + ML-KEM).
 - **Pourquoi tester la restauration ?** Une sauvegarde jamais restaurée n'est pas une sauvegarde.
+- **Pourquoi nginx devant Vaultwarden plutôt qu'un port Docker ?** Un seul point d'entrée HTTPS (post-quantique), des en-têtes qui transmettent la vraie IP du client, et un trafic qui reste soumis à ufw et fail2ban.
 
 ## Limites connues et suite
 
 - [ ] Envoyer les sauvegardes sur une **autre machine** : elles sont pour l'instant sur le même disque que le serveur.
 - [ ] Tester l'escalade fail2ban avec de **vraies tentatives** depuis une seconde machine.
 - [ ] Remplacer le certificat auto-signé si le serveur reçoit un nom de domaine.
-- [ ] Migration sur l'IdeaPad 330, puis Docker et une sonde de disponibilité (Uptime Kuma).
+- [ ] Migration sur l'IdeaPad 330 (Vaultwarden en usage réel), puis VPN WireGuard et une sonde de disponibilité (Uptime Kuma).
+- [ ] Tester la jail fail2ban de Vaultwarden avec de vrais échecs de connexion.
 
 ## Sécurité du dépôt
 

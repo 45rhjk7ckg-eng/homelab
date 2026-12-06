@@ -91,3 +91,30 @@ LISTEN 0  4096  127.0.0.1:19999  0.0.0.0:*  users:(("netdata",...))
 ```
 
 Netdata n'écoute qu'en local ; le tableau de bord s'ouvre via le tunnel SSH. Limites de stockage vérifiées dans l'onglet Database : 256 / 192 / 128 Mo.
+
+## Vaultwarden
+
+Conteneur lancé et lié à la boucle locale uniquement :
+
+```
+$ sudo docker ps
+IMAGE                       STATUS   PORTS                    NAMES
+vaultwarden/server:latest   Up       127.0.0.1:8080->80/tcp   vaultwarden
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/vault/
+200
+```
+
+Accès via nginx : la page de connexion s'affiche sur `https://192.168.64.2/vault/`, sans avertissement de certificat une fois le certificat du lab approuvé sur le poste d'administration.
+
+Sauvegarde incluant Vaultwarden :
+
+```
+$ sudo /usr/local/bin/backup.sh
+processed 1108 files, 3.145 MiB in 0:01
+snapshot a287a407 saved
+ID        Time                 Host           Tags  Paths              Size
+a287a407  2026-12-06 14:15:22  serveurubuntu  auto  /etc               3.145 MiB
+                                                    /opt/vaultwarden
+                                                    /var/www
+```

@@ -1,0 +1,6 @@
+# /etc/fail2ban/filter.d/vaultwarden.local
+# Repère les échecs de connexion au coffre dans le log de Vaultwarden.
+
+[Definition]
+failregex = ^.*Username or password is incorrect\. Try again\. IP: <ADDR>\. Username:.*$
+ignoreregex =
