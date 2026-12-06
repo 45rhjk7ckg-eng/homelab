@@ -77,6 +77,8 @@ Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste
 | `netdata` | Écoute locale uniquement, historique plafonné (modifié réglage par réglage) |
 | `vaultwarden` | Fichier compose et conteneur ; recréé seulement si la config change |
 | `backup` | restic + cron ; vérifie que le secret existe (chmod 600) **sans jamais le versionner** |
+| `hardening` | Recommandations Lynis : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, mots de passe, auditd |
+| `integrity` | AIDE (empreinte des fichiers système, contrôle quotidien) et rkhunter (rootkits), sans paquets superflus |
 
 ```sh
 cd ansible
@@ -92,7 +94,8 @@ Score **Lynis** (indice de durcissement) suivi à chaque étape :
 | Date | Étape | Score |
 |---|---|---|
 | 06/12/2026 | Point de départ (SSH, ufw, fail2ban, sauvegardes, Vaultwarden) | 67/100 |
-| 06/12/2026 | Rôle `hardening` : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, politique de mots de passe, auditd | **80/100** |
+| 06/12/2026 | Rôle `hardening` : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, politique de mots de passe, auditd | 80/100 |
+| 06/12/2026 | Rôle `integrity` : AIDE (intégrité des fichiers) + rkhunter (rootkits) | **82/100** |
 
 Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 
