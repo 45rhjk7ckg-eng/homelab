@@ -1,0 +1,89 @@
+# Gains rapides issus de l'audit Lynis du 06/12/2026 (score de départ : 67).
+
+- name: Outils d'audit et de sécurité
+  ansible.builtin.apt:
+    name:
+      - libpam-tmpdir        # DEB-0280 : /tmp privé par session
+      - libpam-pwquality     # AUTH-9262 : mots de passe robustes imposés
+      - apt-listchanges      # DEB-0811 : changements affichés avant mise à jour
+      - debsums              # PKGS-7370 : vérification de l'intégrité des paquets
+      - apt-show-versions    # PKGS-7394 : suivi des versions
+      - acct                 # ACCT-9622 : comptabilité des processus
+      - auditd               # ACCT-9628 : journal d'audit (règles en phase 3)
+    state: present
+
+- name: Comptabilité des processus et auditd actifs
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [acct, auditd]
+
+- name: Bannière légale (console et SSH)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../hardening/issue"
+    dest: "{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [/etc/issue, /etc/issue.net]
+
+- name: Paramètres noyau durcis
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../hardening/99-durcissement.conf"
+    dest: /etc/sysctl.d/99-durcissement.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Appliquer sysctl
+
+- name: Modules noyau inutiles bloqués
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../hardening/blacklist-durcissement.conf"
+    dest: /etc/modprobe.d/blacklist-durcissement.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Politique des mots de passe et umask (login.defs)
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: "^#?\\s*{{ item.key }}\\s"
+    line: "{{ item.key }}\t{{ item.value }}"
+  loop:
+    - { key: UMASK, value: "027" }                # AUTH-9328
+    - { key: PASS_MAX_DAYS, value: "365" }        # AUTH-9286
+    - { key: PASS_MIN_DAYS, value: "1" }          # AUTH-9286
+    - { key: SHA_CRYPT_MIN_ROUNDS, value: "10000" }  # AUTH-9230
+    - { key: SHA_CRYPT_MAX_ROUNDS, value: "100000" } # AUTH-9230
+
+- name: Expiration du mot de passe du compte admin (AUTH-9282)
+  ansible.builtin.user:
+    name: amaury
+    password_expire_max: 365
+    password_expire_min: 1
+
+- name: Lister les paquets supprimés mais pas purgés (PKGS-7346)
+  ansible.builtin.shell: dpkg -l | awk '/^rc/ {print $2}'
+  register: residual_pkgs
+  changed_when: false
+
+- name: Purger leurs restes de configuration
+  ansible.builtin.apt:
+    name: "{{ residual_pkgs.stdout_lines }}"
+    state: absent
+    purge: true
+  when: residual_pkgs.stdout_lines | length > 0
+
+- name: Masquer la version de nginx
+  ansible.builtin.copy:
+    dest: /etc/nginx/conf.d/securite.conf
+    content: |
+      # Ne pas afficher la version de nginx dans les en-têtes et pages d'erreur
+      server_tokens off;
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Tester la configuration nginx (durcissement)
+    - Recharger nginx (durcissement)
