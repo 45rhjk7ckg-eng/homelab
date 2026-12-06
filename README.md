@@ -92,6 +92,7 @@ Score **Lynis** (indice de durcissement) suivi à chaque étape :
 | Date | Étape | Score |
 |---|---|---|
 | 06/12/2026 | Point de départ (SSH, ufw, fail2ban, sauvegardes, Vaultwarden) | 67/100 |
+| 06/12/2026 | Rôle `hardening` : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, politique de mots de passe, auditd | **80/100** |
 
 Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 
