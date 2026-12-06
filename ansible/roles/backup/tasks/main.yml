@@ -30,3 +30,18 @@
     owner: root
     group: root
     mode: "0644"
+
+# Ancienne sauvegarde manuelle (tar non chiffré, 3 h) : entièrement couverte par restic
+# (/etc contient nginx et SSH, /var/www le site). Retirée pour éviter deux systèmes concurrents.
+- name: Retirer l'ancienne tâche cron de root
+  ansible.builtin.command: crontab -r
+  args:
+    removes: /var/spool/cron/crontabs/root
+
+- name: Retirer l'ancien script et ses archives non chiffrées
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /home/amaury/sauvegarde.sh
+    - /home/amaury/sauvegardes
