@@ -1,0 +1,22 @@
+# Docker et le plugin compose doivent être installés (déjà le cas sur la VM).
+- name: Dossier Vaultwarden
+  ansible.builtin.file:
+    path: /opt/vaultwarden
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Fichier compose (port lié à 127.0.0.1, inscriptions fermées)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../vaultwarden/compose.yaml"
+    dest: /opt/vaultwarden/compose.yaml
+    owner: root
+    group: root
+    mode: "0644"
+
+# Ne recrée le conteneur que si la config ou l'image a changé
+- name: Conteneur Vaultwarden démarré
+  community.docker.docker_compose_v2:
+    project_src: /opt/vaultwarden
+    state: present

@@ -1,0 +1,4 @@
+- name: Redémarrer Netdata
+  ansible.builtin.service:
+    name: netdata
+    state: restarted

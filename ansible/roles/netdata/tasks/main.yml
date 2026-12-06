@@ -1,0 +1,29 @@
+# Netdata a été installé avec le script officiel (absent des dépôts Ubuntu 26.04).
+# Ici on ne gère que les réglages, clé par clé, sans écraser le reste du fichier.
+- name: Netdata écoute uniquement en local (accès par tunnel SSH)
+  community.general.ini_file:
+    path: /etc/netdata/netdata.conf
+    section: web
+    option: bind to
+    value: 127.0.0.1 ::1
+    mode: "0644"
+  notify: Redémarrer Netdata
+
+- name: Historique plafonné (~580 Mo)
+  community.general.ini_file:
+    path: /etc/netdata/netdata.conf
+    section: db
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    mode: "0644"
+  loop:
+    - { option: dbengine tier 0 retention size, value: 256MiB }
+    - { option: dbengine tier 1 retention size, value: 192MiB }
+    - { option: dbengine tier 2 retention size, value: 128MiB }
+  notify: Redémarrer Netdata
+
+- name: Netdata actif au démarrage
+  ansible.builtin.service:
+    name: netdata
+    state: started
+    enabled: true

@@ -10,3 +10,5 @@
     - updates
     - fail2ban
     - nginx
+    - netdata
+    - vaultwarden
