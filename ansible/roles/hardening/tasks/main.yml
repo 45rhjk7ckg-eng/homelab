@@ -77,15 +77,16 @@
     purge: true
   when: residual_pkgs.stdout_lines | length > 0
 
-- name: Masquer la version de nginx
-  ansible.builtin.copy:
-    dest: /etc/nginx/conf.d/securite.conf
-    content: |
-      # Ne pas afficher la version de nginx dans les en-têtes et pages d'erreur
-      server_tokens off;
-    owner: root
-    group: root
-    mode: "0644"
+- name: Masquer la version de nginx (dans nginx.conf, sans doublon)
+  ansible.builtin.lineinfile:
+    path: /etc/nginx/nginx.conf
+    regexp: '^\s*#?\s*server_tokens\s'
+    line: "\tserver_tokens off;"
   notify:
     - Tester la configuration nginx (durcissement)
     - Recharger nginx (durcissement)
+
+- name: Retirer l'ancien fichier securite.conf (doublon)
+  ansible.builtin.file:
+    path: /etc/nginx/conf.d/securite.conf
+    state: absent
