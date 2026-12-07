@@ -3,9 +3,18 @@
 
 services:
   vaultwarden:
-    image: vaultwarden/server:latest
+    image: vaultwarden/server:1.37.5
     container_name: vaultwarden
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /tmp
     environment:
       # Servi en sous-chemin derrière nginx (HTTPS post-quantique)
       DOMAIN: "https://192.168.64.2/vault"
