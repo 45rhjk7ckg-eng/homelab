@@ -2,7 +2,7 @@
 
 Serveur Ubuntu monté pour pratiquer l'administration système et réseau : sécurisation des accès, chiffrement, pare-feu, sauvegardes et supervision. Chaque brique est configurée, puis vérifiée par un test (voir [docs/verifications.md](docs/verifications.md)), et **tout le serveur est décrit en code Ansible** : il se reconstruit en une commande.
 
-**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 11 rôles Ansible idempotents · fail2ban à bans progressifs · AIDE, rkhunter, auditd · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
+**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 12 rôles Ansible idempotents · fail2ban à bans progressifs · AIDE, rkhunter, auditd · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
 
 ## Environnement
 
@@ -92,6 +92,7 @@ Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste
 | `fail2ban` | Bans progressifs SSH + Vaultwarden ; `fail2ban-client -t` avant rechargement |
 | `nginx` | TLS 1.3 post-quantique, reverse proxy ; `nginx -t` avant rechargement |
 | `netdata` | Écoute locale uniquement, historique plafonné (modifié réglage par réglage) |
+| `docker` | Paquets Ubuntu ; démon durci (journaux plafonnés, live-restore, no-new-privileges, icc coupé) ; `dockerd --validate` avant redémarrage |
 | `vaultwarden` | Fichier compose et conteneur ; recréé seulement si la config change |
 | `backup` | restic + cron ; vérifie que le secret existe (chmod 600) **sans jamais le versionner** |
 | `hardening` | Recommandations Lynis : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, mots de passe, auditd |
@@ -137,7 +138,7 @@ Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 
 - [ ] **Sauvegardes 3-2-1** : copie chiffrée vers Backblaze B2, puis sauvegardes immuables (verrou de 30 jours contre les rançongiciels).
 - [ ] Le serveur est éteint la nuit tant qu'il tourne sur le Mac : sauvegarde lancée à la main en fin de séance (`ansible vm -K -b -a /usr/local/bin/backup.sh`) en attendant l'IdeaPad allumé en continu.
-- [ ] Atteindre **Lynis ≥ 90** et le profil **CIS niveau 2** : clé physique FIDO2 pour SSH, Docker verrouillé (images figées, lecture seule, scan Trivy), disque chiffré LUKS (réinstallation reconstruite par Ansible, chronométrée).
+- [ ] Atteindre **Lynis ≥ 90** et le profil **CIS niveau 2** : clé physique FIDO2 pour SSH, scan Trivy des images Docker, disque chiffré LUKS (réinstallation reconstruite par Ansible, chronométrée).
 - [ ] Journaux centralisés et détection (Wazuh), alertes de supervision par mail.
 - [ ] Windows Server avec Active Directory sur Proxmox, serveur Ubuntu joint au domaine.
 

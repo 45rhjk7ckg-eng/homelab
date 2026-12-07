@@ -143,3 +143,8 @@ Résultat : 67 → 80 (rôle `hardening`) → **82** (rôle `integrity`).
 ansible vm -K -b -a "ausearch -k commandes_admin -i --just-one"
 ```
 Résultat : la commande lancée via Ansible apparaît avec `auid=amaury` (compte d'origine conservé malgré le passage en root).
+
+## Docker : démon durci (07/12/2026)
+- `sudo docker info` : `Logging Driver: local`, `Live Restore Enabled: true`.
+- `sudo docker ps` : Vaultwarden redémarré seul, `Up (healthy)`, toujours lié à `127.0.0.1:8080`.
+- Second passage d'Ansible : `ok=50 changed=0 failed=0`.
