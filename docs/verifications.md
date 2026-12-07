@@ -161,3 +161,21 @@ sudo trivy image --severity HIGH,CRITICAL --quiet vaultwarden/server:1.37.5-alpi
 
 Bascule sur Alpine par Ansible, conteneur recréé : `Up (healthy)`, toujours lié à `127.0.0.1:8080`. Connexion au coffre réussie, entrée existante présente : données intactes.
 Leçon : la sauvegarde n'avait pas été lancée avant la bascule. À l'avenir, sauvegarde systématique avant toute modification de Vaultwarden.
+
+## Sauvegarde hors site Backblaze B2 et timer systemd (07/12/2026)
+```sh
+sudo systemctl start homelab-backup.service
+sudo journalctl -u homelab-backup.service -n 25 --no-pager
+```
+Résultat : sauvegarde locale puis copie vers B2, rétention appliquée des deux côtés, `Finished homelab-backup.service` en 10 s.
+
+Restauration depuis B2 :
+```sh
+restic -r s3:https://s3.eu-central-003.backblazeb2.com/homelab-amaury-restic restore latest --target /root/restore-b2 --include /etc/nginx
+sudo diff -r /etc/nginx /root/restore-b2/etc/nginx && echo IDENTIQUE
+```
+Résultat : `IDENTIQUE`.
+
+Timer : `systemctl list-timers homelab-backup.timer` donne la prochaine sauvegarde le lendemain vers 3 h 30.
+
+Incident : la clé B2 puis le mot de passe restic se sont affichés en clair (erreur de saisie dans `b2.env`, puis `cat` du mot de passe). Les deux ont été remplacés dans la foulée : clé B2 révoquée et recréée, nouveau mot de passe ajouté aux deux dépôts puis ancien retiré (`restic key list` : une seule clé par dépôt). Leçons : vérifier un fichier de secrets sans l'afficher (`awk` sur les noms et longueurs), lire un secret avec `less` plutôt que `cat`.

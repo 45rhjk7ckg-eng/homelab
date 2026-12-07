@@ -23,13 +23,43 @@
     group: root
     mode: "0750"
 
-- name: Sauvegarde chaque nuit à 3 h 30
+# Clés Backblaze B2 : jamais versionnées, on vérifie seulement qu'elles existent et sont protégées.
+- name: Vérifier la présence des clés Backblaze B2
+  ansible.builtin.stat:
+    path: /root/.restic/b2.env
+  register: b2_env
+
+- name: Arrêter si les clés B2 manquent
+  ansible.builtin.assert:
+    that: b2_env.stat.exists and b2_env.stat.mode == '0600'
+    fail_msg: "Créer /root/.restic/b2.env (chmod 600) avant de lancer ce rôle."
+    quiet: true
+
+# Timer systemd plutôt que cron : Persistent=true rattrape une sauvegarde manquée
+# quand le serveur était éteint à 3 h 30 (cron l'aurait simplement sautée).
+- name: Service et timer de sauvegarde
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../backup/cron.d-backup"
-    dest: /etc/cron.d/backup
+    src: "{{ playbook_dir }}/../backup/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
     owner: root
     group: root
     mode: "0644"
+  loop:
+    - homelab-backup.service
+    - homelab-backup.timer
+  register: backup_units
+
+- name: Timer de sauvegarde activé
+  ansible.builtin.systemd_service:
+    name: homelab-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ backup_units.changed }}"
+
+- name: Retirer l'ancienne tâche cron (remplacée par le timer)
+  ansible.builtin.file:
+    path: /etc/cron.d/backup
+    state: absent
 
 # Ancienne sauvegarde manuelle (tar non chiffré, 3 h) : entièrement couverte par restic
 # (/etc contient nginx et SSH, /var/www le site). Retirée pour éviter deux systèmes concurrents.

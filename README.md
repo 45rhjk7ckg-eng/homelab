@@ -48,9 +48,13 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 
 ### 6. Sauvegardes
 - **restic** : sauvegardes chiffrées, dédupliquées et incrémentales de `/etc`, `/var/www` et `/opt/vaultwarden`, chaque nuit à 3 h 30.
+- **Copie hors site vers Backblaze B2** (région EU Central, Amsterdam) après chaque sauvegarde locale : bucket privé, clé d'accès limitée à ce seul bucket (moindre privilège), données chiffrées par restic avant l'envoi. Le dépôt B2 reprend les paramètres de découpage du dépôt local (`--copy-chunker-params`) : seules les nouveautés sont envoyées.
+- **Timer systemd `Persistent=true`** à la place de cron : une sauvegarde manquée (serveur éteint à 3 h 30) part au démarrage suivant. Priorité basse (`Nice`, E/S `idle`).
+- Script en échec explicite si les clés B2 manquent : pas de copie hors site sautée en silence.
 - Ancienne sauvegarde manuelle (archives `tar` non chiffrées, en doublon) repérée lors de l'audit et **retirée par Ansible**.
 - Rétention : 7 quotidiennes, 4 hebdomadaires, 6 mensuelles.
-- **Restauration testée** et comparée à l'original (`diff -r`).
+- **Restauration testée** et comparée à l'original (`diff -r`), en local **et depuis B2**.
+- **Rotation des secrets** pratiquée : clé B2 révoquée et remplacée, mot de passe des dépôts changé (`restic key add` puis `key remove`) après une exposition accidentelle. Mot de passe des dépôts conservé aussi hors du serveur.
 - Fichiers : [`backup/`](backup/)
 
 ### 7. Supervision
@@ -95,7 +99,7 @@ Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste
 | `netdata` | Écoute locale uniquement, historique plafonné (modifié réglage par réglage) |
 | `docker` | Paquets Ubuntu ; démon durci (journaux plafonnés, live-restore, no-new-privileges, icc coupé) ; `dockerd --validate` avant redémarrage ; scanner Trivy (dépôt officiel signé) |
 | `vaultwarden` | Fichier compose et conteneur ; recréé seulement si la config change |
-| `backup` | restic + cron ; vérifie que le secret existe (chmod 600) **sans jamais le versionner** |
+| `backup` | restic + timer systemd persistant + copie Backblaze B2 ; vérifie que les secrets existent (chmod 600) **sans jamais les versionner** |
 | `hardening` | Recommandations Lynis : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, mots de passe, auditd |
 | `integrity` | AIDE (empreinte des fichiers système, contrôle quotidien) et rkhunter (rootkits), sans paquets superflus |
 | `audit` | Règles auditd (comptes, SSH, services, secrets, modules, commandes root) et AppArmor actif |
@@ -138,13 +142,14 @@ Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 
 ## Limites connues et suite
 
-- [ ] **Sauvegardes 3-2-1** : copie chiffrée vers Backblaze B2, puis sauvegardes immuables (verrou de 30 jours contre les rançongiciels).
-- [ ] Le serveur est éteint la nuit tant qu'il tourne sur le Mac : sauvegarde lancée à la main en fin de séance (`ansible vm -K -b -a /usr/local/bin/backup.sh`) en attendant l'IdeaPad allumé en continu.
+- [x] **Sauvegardes 3-2-1** : copie chiffrée hors site vers Backblaze B2.
+- [ ] Sauvegardes immuables (Object Lock, verrou de 30 jours contre les rançongiciels).
+- [x] Serveur éteint la nuit sur le Mac : timer systemd `Persistent=true`, la sauvegarde manquée part au démarrage.
 - [ ] Atteindre **Lynis ≥ 90** et le profil **CIS niveau 2** : clé physique FIDO2 pour SSH, disque chiffré LUKS (réinstallation reconstruite par Ansible, chronométrée).
 - [ ] Journaux centralisés et détection (Wazuh), alertes de supervision par mail.
 - [ ] Windows Server avec Active Directory sur Proxmox, serveur Ubuntu joint au domaine.
 
-- [ ] Envoyer les sauvegardes sur une **autre machine** : elles sont pour l'instant sur le même disque que le serveur.
+- [x] Envoyer les sauvegardes sur une **autre machine** : Backblaze B2.
 - [ ] Tester l'escalade fail2ban avec de **vraies tentatives** depuis une seconde machine.
 - [x] Remplacer le certificat auto-signé : autorité de certification interne.
 - [ ] Migration sur l'IdeaPad 330 (Vaultwarden en usage réel), puis VPN WireGuard et une sonde de disponibilité (Uptime Kuma).

@@ -1,3 +1,0 @@
-# /etc/cron.d/backup
-# Sauvegarde tous les jours à 3 h 30
-30 3 * * * root /usr/local/bin/backup.sh

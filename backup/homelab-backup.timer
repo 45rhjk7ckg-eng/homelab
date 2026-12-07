@@ -1,0 +1,12 @@
+# /etc/systemd/system/homelab-backup.timer
+[Unit]
+Description=Sauvegarde chaque nuit à 3 h 30, rattrapée au démarrage si manquée
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# Serveur éteint à 3 h 30 : la sauvegarde part au démarrage suivant
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+# /etc/systemd/system/homelab-backup.service
+[Unit]
+Description=Sauvegarde restic (locale puis Backblaze B2)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup.sh
+# Priorité basse : la sauvegarde ne ralentit pas les services
+Nice=10
+IOSchedulingClass=idle
