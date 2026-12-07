@@ -1,0 +1,31 @@
+- name: Installer Docker (paquets Ubuntu, mis à jour par unattended-upgrades)
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2, containerd]
+    state: present
+    install_recommends: false
+
+- name: Dossier de configuration Docker
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# dockerd vérifie le fichier avant de le mettre en place : une erreur bloque, Docker reste en ligne
+- name: Configuration du démon (journaux plafonnés, no-new-privileges, icc coupé)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../docker/daemon.json"
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+    validate: dockerd --validate --config-file %s
+  notify: Redémarrer Docker
+
+- name: Docker démarré et lancé au boot
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+

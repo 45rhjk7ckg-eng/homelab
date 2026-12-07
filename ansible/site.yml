@@ -11,6 +11,7 @@
     - fail2ban
     - nginx
     - netdata
+    - docker
     - vaultwarden
     - backup
     - hardening
