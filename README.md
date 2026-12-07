@@ -2,7 +2,7 @@
 
 Serveur Ubuntu monté pour pratiquer l'administration système et réseau : sécurisation des accès, chiffrement, pare-feu, sauvegardes et supervision. Chaque brique est configurée, puis vérifiée par un test (voir [docs/verifications.md](docs/verifications.md)), et **tout le serveur est décrit en code Ansible** : il se reconstruit en une commande.
 
-**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 12 rôles Ansible idempotents · fail2ban à bans progressifs · AIDE, rkhunter, auditd · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
+**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 12 rôles Ansible idempotents · fail2ban à bans progressifs · AIDE, rkhunter, auditd · image Vaultwarden scannée par Trivy (184 → 9 failles graves) · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
 
 ## Environnement
 
@@ -61,6 +61,7 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 
 ### 8. Projet hébergé : Vaultwarden (gestionnaire de mots de passe)
 - Serveur compatible **Bitwarden** (applis officielles iPhone, Mac, extension navigateur), lancé avec **Docker Compose**.
+- **Image Alpine** plutôt que Debian, choisie après un scan **Trivy** : 9 failles HIGH et 0 CRITICAL, contre 184 dont 4 CRITICAL pour la même version en Debian. Image figée (`1.37.5-alpine`), conteneur en lecture seule, toutes les capabilities retirées sauf `NET_BIND_SERVICE`, `no-new-privileges`.
 - Publié uniquement sur `127.0.0.1:8080` : **Docker contourne ufw**, un port publié normalement serait ouvert au réseau malgré le pare-feu. Seul nginx y accède.
 - Servi par le **reverse proxy nginx** sur `https://192.168.64.2/vault/`, donc en **TLS 1.3 post-quantique**, avec WebSocket pour la synchronisation en temps réel.
 - Certificat du lab ajouté aux certificats de confiance du poste d'administration (Vaultwarden exige une connexion reconnue comme sûre).
@@ -92,7 +93,7 @@ Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste
 | `fail2ban` | Bans progressifs SSH + Vaultwarden ; `fail2ban-client -t` avant rechargement |
 | `nginx` | TLS 1.3 post-quantique, reverse proxy ; `nginx -t` avant rechargement |
 | `netdata` | Écoute locale uniquement, historique plafonné (modifié réglage par réglage) |
-| `docker` | Paquets Ubuntu ; démon durci (journaux plafonnés, live-restore, no-new-privileges, icc coupé) ; `dockerd --validate` avant redémarrage |
+| `docker` | Paquets Ubuntu ; démon durci (journaux plafonnés, live-restore, no-new-privileges, icc coupé) ; `dockerd --validate` avant redémarrage ; scanner Trivy (dépôt officiel signé) |
 | `vaultwarden` | Fichier compose et conteneur ; recréé seulement si la config change |
 | `backup` | restic + cron ; vérifie que le secret existe (chmod 600) **sans jamais le versionner** |
 | `hardening` | Recommandations Lynis : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, mots de passe, auditd |
@@ -132,13 +133,14 @@ Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 - **Pourquoi la clé de l'AC hors du serveur ?** Un serveur compromis ne doit pas pouvoir signer de faux certificats : seule la demande de signature voyage.
 - **Pourquoi des règles d'audit qui ne font pas monter le score ?** Le score mesure la prévention ; l'audit sert le jour de l'incident, pour savoir qui a fait quoi et quand.
 - **Pourquoi tester la restauration ?** Une sauvegarde jamais restaurée n'est pas une sauvegarde.
+- **Pourquoi l'image Alpine ?** Même version de Vaultwarden, mais beaucoup moins de paquets embarqués : moins de surface d'attaque. Le choix a été mesuré par Trivy avant d'être appliqué, pas supposé.
 - **Pourquoi nginx devant Vaultwarden plutôt qu'un port Docker ?** Un seul point d'entrée HTTPS (post-quantique), des en-têtes qui transmettent la vraie IP du client, et un trafic qui reste soumis à ufw et fail2ban.
 
 ## Limites connues et suite
 
 - [ ] **Sauvegardes 3-2-1** : copie chiffrée vers Backblaze B2, puis sauvegardes immuables (verrou de 30 jours contre les rançongiciels).
 - [ ] Le serveur est éteint la nuit tant qu'il tourne sur le Mac : sauvegarde lancée à la main en fin de séance (`ansible vm -K -b -a /usr/local/bin/backup.sh`) en attendant l'IdeaPad allumé en continu.
-- [ ] Atteindre **Lynis ≥ 90** et le profil **CIS niveau 2** : clé physique FIDO2 pour SSH, scan Trivy des images Docker, disque chiffré LUKS (réinstallation reconstruite par Ansible, chronométrée).
+- [ ] Atteindre **Lynis ≥ 90** et le profil **CIS niveau 2** : clé physique FIDO2 pour SSH, disque chiffré LUKS (réinstallation reconstruite par Ansible, chronométrée).
 - [ ] Journaux centralisés et détection (Wazuh), alertes de supervision par mail.
 - [ ] Windows Server avec Active Directory sur Proxmox, serveur Ubuntu joint au domaine.
 

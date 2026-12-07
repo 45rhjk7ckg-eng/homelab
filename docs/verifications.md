@@ -148,3 +148,16 @@ Résultat : la commande lancée via Ansible apparaît avec `auid=amaury` (compte
 - `sudo docker info` : `Logging Driver: local`, `Live Restore Enabled: true`.
 - `sudo docker ps` : Vaultwarden redémarré seul, `Up (healthy)`, toujours lié à `127.0.0.1:8080`.
 - Second passage d'Ansible : `ok=50 changed=0 failed=0`.
+
+## Trivy : scan de l'image Vaultwarden (07/12/2026)
+```sh
+sudo trivy image --severity HIGH,CRITICAL --quiet vaultwarden/server:1.37.5 | grep Total
+sudo trivy image --severity HIGH,CRITICAL --quiet vaultwarden/server:1.37.5-alpine | grep Total
+```
+| Image | Total | HIGH | CRITICAL |
+|---|---|---|---|
+| `1.37.5` (Debian) | 184 | 180 | 4 |
+| `1.37.5-alpine` | 9 | 9 | 0 |
+
+Bascule sur Alpine par Ansible, conteneur recréé : `Up (healthy)`, toujours lié à `127.0.0.1:8080`. Connexion au coffre réussie, entrée existante présente : données intactes.
+Leçon : la sauvegarde n'avait pas été lancée avant la bascule. À l'avenir, sauvegarde systématique avant toute modification de Vaultwarden.

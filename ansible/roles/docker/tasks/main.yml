@@ -29,3 +29,35 @@
     state: started
     enabled: true
 
+
+# Trivy : scanner de failles (CVE) des images Docker. Version à jour depuis le
+# dépôt officiel d'Aqua Security, signé par sa clé GPG (APT refuse tout paquet non signé par elle).
+- name: Clé GPG du dépôt Trivy
+  ansible.builtin.get_url:
+    url: https://aquasecurity.github.io/trivy-repo/deb/public.key
+    dest: /etc/apt/keyrings/trivy.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Dépôt Trivy (limité à cette clé)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/trivy.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://aquasecurity.github.io/trivy-repo/deb
+      Suites: generic
+      Components: main
+      Signed-By: /etc/apt/keyrings/trivy.asc
+  register: trivy_repo
+
+- name: Installer Trivy
+  ansible.builtin.apt:
+    name: trivy
+    state: present
+    update_cache: "{{ trivy_repo.changed }}"
+  # En essai à blanc, le dépôt n'est pas encore ajouté : le paquet est introuvable, c'est attendu
+  ignore_errors: "{{ ansible_check_mode }}"
