@@ -125,6 +125,8 @@ Score **Lynis** (indice de durcissement) suivi à chaque étape :
 | 06/12/2026 | Rôle `hardening` : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, politique de mots de passe, auditd | 80/100 |
 | 06/12/2026 | Rôle `integrity` : AIDE (intégrité des fichiers) + rkhunter (rootkits) | **82/100** |
 | 06/12/2026 | Rôle `audit` : règles auditd (utiles en cas d'incident, peu comptées par Lynis) | 82/100 |
+| 07/12/2026 | Rôle `docker`, Trivy, Vaultwarden Alpine, sauvegardes B2 : 76/100, faute de 14 mises à jour en attente (VM éteinte la nuit) | 76/100 |
+| 07/12/2026 | Mises à jour installées (nouveau noyau 7.0.0-48) et redémarrage | **82/100** |
 
 Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 

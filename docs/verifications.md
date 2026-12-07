@@ -179,3 +179,9 @@ Résultat : `IDENTIQUE`.
 Timer : `systemctl list-timers homelab-backup.timer` donne la prochaine sauvegarde le lendemain vers 3 h 30.
 
 Incident : la clé B2 puis le mot de passe restic se sont affichés en clair (erreur de saisie dans `b2.env`, puis `cat` du mot de passe). Les deux ont été remplacés dans la foulée : clé B2 révoquée et recréée, nouveau mot de passe ajouté aux deux dépôts puis ancien retiré (`restic key list` : une seule clé par dépôt). Leçons : vérifier un fichier de secrets sans l'afficher (`awk` sur les noms et longueurs), lire un secret avec `less` plutôt que `cat`.
+
+## Mises à jour et redémarrage (07/12/2026)
+- Lynis tombé à 76 : un seul avertissement, `PKGS-7392` (paquets vulnérables). 14 mises à jour en attente, non installées par unattended-upgrades car la VM est éteinte la nuit.
+- `ansible vm -b -K -m apt -a "update_cache=true upgrade=dist"`, puis `ansible vm -b -K -m reboot` (nouveau noyau 7.0.0-48).
+- Après redémarrage : noyau 7.0.0-48, Vaultwarden `Up (healthy)` sans intervention, nginx et fail2ban actifs.
+- Lynis : **82/100**.
