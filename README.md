@@ -1,3 +1,8 @@
+```
+▄▀█ █▀▀
+█▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+```
+
 # Homelab : serveur Linux durci et post-quantique
 
 Serveur Ubuntu monté pour pratiquer l'administration système et réseau : sécurisation des accès, chiffrement, pare-feu, sauvegardes et supervision. Chaque brique est configurée, puis vérifiée par un test (voir [docs/verifications.md](docs/verifications.md)), et **tout le serveur est décrit en code Ansible** : il se reconstruit en une commande.

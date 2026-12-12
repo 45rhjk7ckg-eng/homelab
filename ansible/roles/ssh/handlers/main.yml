@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Les handlers ne tournent que si le fichier a changé, dans cet ordre.
 # Si le test échoue, Ansible s'arrête avant le rechargement : pas de risque de se couper l'accès.
 - name: Tester la configuration SSH

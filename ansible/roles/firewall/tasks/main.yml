@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Les règles d'abord, l'activation ensuite : jamais de pare-feu actif sans la règle SSH.
 - name: Autoriser les services exposés
   community.general.ufw:

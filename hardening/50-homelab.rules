@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 ## /etc/audit/rules.d/50-homelab.rules
 ## Journal d'audit : qui a modifié quoi, et quelles commandes ont été lancées en root.
 ## Recherche : sudo ausearch -k <clé> -i   (ex. sudo ausearch -k identite -i)

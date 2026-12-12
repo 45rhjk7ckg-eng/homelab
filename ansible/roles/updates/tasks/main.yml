@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 - name: Installer unattended-upgrades
   ansible.builtin.apt:
     name: unattended-upgrades

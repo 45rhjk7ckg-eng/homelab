@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 - name: Redémarrer Netdata
   ansible.builtin.service:
     name: netdata

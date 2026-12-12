@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 - name: Tester la configuration fail2ban
   ansible.builtin.command: fail2ban-client -t
   changed_when: false

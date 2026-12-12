@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 - name: Installer nginx
   ansible.builtin.apt:
     name: nginx

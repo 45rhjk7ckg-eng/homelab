@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # /etc/fail2ban/jail.d/vaultwarden.local
 # Même politique que SSH : 3 échecs en 10 min, bans progressifs.
 # Fonctionne car le trafic passe par nginx (processus de l'hôte) :

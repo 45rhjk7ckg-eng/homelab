@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 - name: Installer restic et sqlite3
   ansible.builtin.apt:
     name: [restic, sqlite3]

@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # /etc/fail2ban/jail.d/sshd.local
 # Bans progressifs : chaque récidive allonge la punition.
 

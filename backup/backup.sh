@@ -1,4 +1,7 @@
 #!/bin/sh
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # /usr/local/bin/backup.sh
 # Sauvegarde chiffrée et incrémentale avec restic, lancée chaque nuit par un timer systemd
 # (Persistent=true : rattrapée au démarrage si le serveur était éteint).

@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # nginx -t vérifie la syntaxe : si elle échoue, pas de rechargement, le site reste en ligne.
 - name: Tester la configuration nginx
   ansible.builtin.command: nginx -t

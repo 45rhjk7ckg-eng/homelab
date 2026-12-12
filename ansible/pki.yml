@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Autorité de certification (AC) interne du lab.
 # Lancé à la demande (création, renouvellement annuel) : ansible-playbook pki.yml -K
 #

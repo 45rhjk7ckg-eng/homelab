@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Règles auditd (Lynis ACCT-9630). auditd est installé par le rôle hardening.
 - name: Règles d'audit du homelab
   ansible.builtin.copy:

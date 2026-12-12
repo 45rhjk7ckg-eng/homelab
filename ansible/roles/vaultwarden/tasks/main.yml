@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Docker et le plugin compose doivent être installés (déjà le cas sur la VM).
 - name: Dossier Vaultwarden
   ansible.builtin.file:

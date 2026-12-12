@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 - name: Installer Docker (paquets Ubuntu, mis à jour par unattended-upgrades)
   ansible.builtin.apt:
     name: [docker.io, docker-compose-v2, containerd]

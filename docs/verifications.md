@@ -1,3 +1,7 @@
+<!--
+  ▄▀█ █▀▀
+  █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+-->
 # Vérifications
 
 Chaque brique a été testée après sa mise en place. Commandes lancées et résultats obtenus (6 décembre 2026).

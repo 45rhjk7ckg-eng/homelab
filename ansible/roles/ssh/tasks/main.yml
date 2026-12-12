@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Même fichier que dans le dossier ssh/ du dépôt : une seule source de vérité.
 - name: Durcissement SSH (clé uniquement, pas de connexion root)
   ansible.builtin.copy:

@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Playbook principal : décrit tout le serveur en code.
 # Essai à blanc : ansible-playbook site.yml --check --diff -K
 # Application   : ansible-playbook site.yml -K

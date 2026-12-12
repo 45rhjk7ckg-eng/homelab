@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Profils ufw autorisés en entrée : 22 (SSH), 80 (redirection), 443 (HTTPS)
 ufw_allowed_apps:
   - OpenSSH

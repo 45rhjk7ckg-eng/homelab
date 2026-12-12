@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # Netdata a été installé avec le script officiel (absent des dépôts Ubuntu 26.04).
 # Ici on ne gère que les réglages, clé par clé, sans écraser le reste du fichier.
 - name: Netdata écoute uniquement en local (accès par tunnel SSH)

@@ -1,3 +1,6 @@
+# ▄▀█ █▀▀
+# █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
+
 # /etc/systemd/system/homelab-backup.timer
 [Unit]
 Description=Sauvegarde chaque nuit à 3 h 30, rattrapée au démarrage si manquée
