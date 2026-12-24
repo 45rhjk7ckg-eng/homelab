@@ -12,3 +12,11 @@
   notify:
     - Tester la configuration SSH
     - Recharger SSH
+- name: Clés YubiKey autorisées (PIN et toucher exigés)
+  ansible.posix.authorized_key:
+    user: amaury
+    key: "{{ lookup('file', playbook_dir + '/../ssh/' + item) }}"
+    key_options: verify-required
+  loop:
+    - yubikey1.pub
+    - yubikey2.pub

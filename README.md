@@ -23,7 +23,7 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 
 ### 1. SSH post-quantique et durci
 - **Échange de clés `mlkem768x25519-sha256`** : hybride ML-KEM (standard post-quantique du NIST) + X25519. Protège contre le « stocker maintenant, déchiffrer plus tard ».
-- Connexion **par clé ed25519 uniquement**, clé protégée par phrase de passe.
+- Connexion **par clé physique FIDO2 uniquement** (`ed25519-sk`), sur deux YubiKey : PIN et toucher exigés à chaque nouvelle connexion.
 - **Mots de passe et connexion root désactivés.**
 - Renforcement Lynis : 3 tentatives maximum, 2 sessions par connexion, journal `VERBOSE` (empreinte de la clé à chaque connexion), sessions mortes coupées, pas de transfert X11 ni d'agent, redirection de ports limitée au sens local (tunnel Netdata).
 - **Bannière légale** affichée avant l'authentification (art. 323-1 du Code pénal).
