@@ -189,3 +189,19 @@ Incident : la clé B2 puis le mot de passe restic se sont affichés en clair (er
 - `ansible vm -b -K -m apt -a "update_cache=true upgrade=dist"`, puis `ansible vm -b -K -m reboot` (nouveau noyau 7.0.0-48).
 - Après redémarrage : noyau 7.0.0-48, Vaultwarden `Up (healthy)` sans intervention, nginx et fail2ban actifs.
 - Lynis : **82/100**.
+
+## AdGuard Home : bloqueur de pub par DNS (25/12/2026)
+```sh
+sudo ss -tulpn | grep ':53 '
+dig @192.168.64.2 doubleclick.net +short
+dig @192.168.64.2 wikipedia.org +short
+```
+- Avant l'installation : seul `systemd-resolved` écoute sur le port 53, en `127.0.0.53` et `127.0.0.54`. L'adresse `192.168.64.2` est libre.
+- `doubleclick.net` : `0.0.0.0` (bloqué). `wikipedia.org` : `185.15.58.224` (résolu).
+- Après un redémarrage de la VM : mêmes réponses, sans intervention.
+- Sauvegarde lancée à la main : `status=0/SUCCESS`, `/opt/adguard/conf` présent dans le snapshot.
+
+Incident : les domaines bloqués répondaient, mais pas les autres (`timed out`).
+- Mac : résolution normale. Serveur : HTTPS vers Quad9 joignable (code 400). Le problème était donc entre AdGuard et son serveur amont.
+- `sudo docker logs --tail 20 adguard` : `upstream_type=bootstrap addr=1.1.1.1:53 ... i/o timeout`. AdGuard ne pouvait pas traduire le nom `cloudflare-dns.com`, faute de réponse sur le port 53 depuis un Wi-Fi public.
+- Correction : serveurs amont en HTTPS désignés par leur adresse IP. Leçon : isoler chaque maillon avant de changer un réglage.

@@ -7,7 +7,7 @@
 
 Serveur Ubuntu monté pour pratiquer l'administration système et réseau : sécurisation des accès, chiffrement, pare-feu, sauvegardes et supervision. Chaque brique est configurée, puis vérifiée par un test (voir [docs/verifications.md](docs/verifications.md)), et **tout le serveur est décrit en code Ansible** : il se reconstruit en une commande.
 
-**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 12 rôles Ansible idempotents · fail2ban à bans progressifs · AIDE, rkhunter, auditd · image Vaultwarden scannée par Trivy (184 → 9 failles graves) · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
+**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 13 rôles Ansible idempotents · bloqueur de pub par DNS (AdGuard Home) · fail2ban à bans progressifs · AIDE, rkhunter, auditd · image Vaultwarden scannée par Trivy (184 → 9 failles graves) · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
 
 ## Environnement
 
@@ -41,6 +41,7 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 
 ### 3. Pare-feu
 - **ufw** : tout est refusé en entrée par défaut ; seuls 22 (SSH), 80 (redirection) et 443 (HTTPS) sont ouverts.
+- Exception assumée : le port 53 (DNS d'AdGuard Home) est publié par Docker, qui **contourne ufw**. Il est lié à une seule adresse, `192.168.64.2`.
 
 ### 4. Protection contre les intrusions
 - **fail2ban** sur SSH : ban après 3 échecs en 10 minutes.
@@ -52,7 +53,7 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - Fichier : [`apt/20auto-upgrades`](apt/20auto-upgrades)
 
 ### 6. Sauvegardes
-- **restic** : sauvegardes chiffrées, dédupliquées et incrémentales de `/etc`, `/var/www` et `/opt/vaultwarden`, chaque nuit à 3 h 30.
+- **restic** : sauvegardes chiffrées, dédupliquées et incrémentales de `/etc`, `/var/www`, `/opt/vaultwarden` et `/opt/adguard/conf`, chaque nuit à 3 h 30.
 - **Copie hors site vers Backblaze B2** (région EU Central, Amsterdam) après chaque sauvegarde locale : bucket privé, clé d'accès limitée à ce seul bucket (moindre privilège), données chiffrées par restic avant l'envoi. Le dépôt B2 reprend les paramètres de découpage du dépôt local (`--copy-chunker-params`) : seules les nouveautés sont envoyées.
 - **Timer systemd `Persistent=true`** à la place de cron : une sauvegarde manquée (serveur éteint à 3 h 30) part au démarrage suivant. Priorité basse (`Nice`, E/S `idle`).
 - Script en échec explicite si les clés B2 manquent : pas de copie hors site sautée en silence.
@@ -80,7 +81,17 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - Fichiers : [`vaultwarden/compose.yaml`](vaultwarden/compose.yaml), [`nginx/homelab-https`](nginx/homelab-https), [`nginx/websocket-map.conf`](nginx/websocket-map.conf), [`fail2ban/filter.d/vaultwarden.local`](fail2ban/filter.d/vaultwarden.local), [`fail2ban/jail.d/vaultwarden.local`](fail2ban/jail.d/vaultwarden.local), [`backup/backup.sh`](backup/backup.sh)
 - En phase de test : seuls des mots de passe fictifs y sont stockés tant que les sauvegardes restent sur le même disque.
 
-### 9. Durcissement système et détection
+### 9. Bloqueur de pub par DNS : AdGuard Home
+- **Principe** : un domaine publicitaire reçoit la réponse `0.0.0.0`, le navigateur n'a donc nulle part où charger la pub. Les autres domaines sont résolus normalement.
+- Image figée (`v1.0.3`), conteneur en lecture seule, toutes les capabilities retirées sauf `NET_BIND_SERVICE` (port 53), `no-new-privileges`.
+- **Port 53 lié à `192.168.64.2`** et non à `0.0.0.0` : `systemd-resolved` occupe déjà le port 53 sur `127.0.0.53` et `127.0.0.54`, il n'y a pas de conflit.
+- **Interface web jamais exposée au réseau** : publiée sur `127.0.0.1:3000`, accès par tunnel SSH, comme Netdata.
+- **Serveurs amont en HTTPS, par adresse IP** (`https://1.1.1.1/dns-query`, `https://9.9.9.9/dns-query`) : requêtes chiffrées, et aucun DNS de démarrage nécessaire.
+- Réglages sauvegardés chaque nuit (`/opt/adguard/conf`).
+- En phase de test : interrogé à la main avec `dig`. Il servira tout le Wi-Fi une fois le serveur sur une machine allumée en continu.
+- Fichiers : [`adguard/compose.yaml`](adguard/compose.yaml), [`ansible/roles/adguard`](ansible/roles/adguard)
+
+### 10. Durcissement système et détection
 - **Noyau** : une vingtaine de paramètres `sysctl` CIS (adresses noyau masquées, redirections ICMP refusées, paquets suspects journalisés, eBPF réservé à root). Le transfert IP reste actif pour Docker.
 - **Modules bloqués** : stockage USB, FireWire, protocoles DCCP, SCTP, RDS, TIPC.
 - **Mots de passe** : qualité imposée (`pam_pwquality`), expiration à 1 an, umask 027, `/tmp` privé par session.
@@ -91,7 +102,7 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - Paquets installés **sans les « recommandés »** quand c'est possible : pas de serveur mail ajouté en douce.
 - Fichiers : [`hardening/`](hardening/)
 
-### 10. Infrastructure as Code : Ansible
+### 11. Infrastructure as Code : Ansible
 Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste d'administration (Mac) en SSH.
 
 | Rôle | Ce qu'il garantit |
@@ -104,6 +115,7 @@ Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste
 | `netdata` | Écoute locale uniquement, historique plafonné (modifié réglage par réglage) |
 | `docker` | Paquets Ubuntu ; démon durci (journaux plafonnés, live-restore, no-new-privileges, icc coupé) ; `dockerd --validate` avant redémarrage ; scanner Trivy (dépôt officiel signé) |
 | `vaultwarden` | Fichier compose et conteneur ; recréé seulement si la config change |
+| `adguard` | Dossiers réservés à root, fichier compose et conteneur ; lançable seul avec `--tags adguard` |
 | `backup` | restic + timer systemd persistant + copie Backblaze B2 ; vérifie que les secrets existent (chmod 600) **sans jamais les versionner** |
 | `hardening` | Recommandations Lynis : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, mots de passe, auditd |
 | `integrity` | AIDE (empreinte des fichiers système, contrôle quotidien) et rkhunter (rootkits), sans paquets superflus |
@@ -121,7 +133,7 @@ ansible-playbook site.yml -K                  # application
 
 **Idempotence vérifiée** : un second passage donne `changed=0`. Les fichiers déployés sont ceux des dossiers du dépôt (une seule source de vérité), et la configuration faite à la main a été reprise sans aucun écart de réglage.
 
-### 11. Audit de sécurité
+### 12. Audit de sécurité
 Score **Lynis** (indice de durcissement) suivi à chaque étape :
 
 | Date | Étape | Score |
@@ -159,6 +171,8 @@ Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 - [x] Envoyer les sauvegardes sur une **autre machine** : Backblaze B2.
 - [ ] Tester l'escalade fail2ban avec de **vraies tentatives** depuis une seconde machine.
 - [x] Remplacer le certificat auto-signé : autorité de certification interne.
+- [x] Bloqueur de pub par DNS : AdGuard Home, testé sur la VM.
+- [ ] AdGuard Home pour tout le Wi-Fi, après la migration ; décrire aussi ses réglages dans Ansible (aujourd'hui faits dans l'interface et sauvegardés).
 - [ ] Migration sur l'IdeaPad 330 (Vaultwarden en usage réel), puis VPN WireGuard et une sonde de disponibilité (Uptime Kuma).
 - [ ] Tester la jail fail2ban de Vaultwarden avec de vrais échecs de connexion.
 
