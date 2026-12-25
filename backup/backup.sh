@@ -15,7 +15,7 @@ export RESTIC_PASSWORD_FILE=/root/.restic/password
 # d'écriture peut donner un fichier corrompu, .backup fait une copie propre.
 sqlite3 /opt/vaultwarden/data/db.sqlite3 ".backup '/opt/vaultwarden/data/db-backup.sqlite3'"
 
-restic backup /etc /var/www /opt/vaultwarden --tag auto
+restic backup /etc /var/www /opt/vaultwarden /opt/adguard/conf --tag auto
 
 # Rétention : 7 quotidiennes, 4 hebdomadaires, 6 mensuelles
 restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune

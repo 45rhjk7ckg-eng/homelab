@@ -16,6 +16,8 @@
     - netdata
     - docker
     - vaultwarden
+    - role: adguard
+      tags: adguard
     - backup
     - hardening
     - integrity

@@ -1,0 +1,25 @@
+- name: Dossiers AdGuard Home
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - /opt/adguard
+    - /opt/adguard/work
+    - /opt/adguard/conf
+
+- name: Fichier compose AdGuard Home
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../adguard/compose.yaml"
+    dest: /opt/adguard/compose.yaml
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Conteneur AdGuard Home démarré
+  community.docker.docker_compose_v2:
+    project_src: /opt/adguard
+    state: present
+  ignore_errors: "{{ ansible_check_mode }}"
