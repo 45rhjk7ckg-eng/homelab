@@ -7,7 +7,7 @@
 
 Serveur Ubuntu monté pour pratiquer l'administration système et réseau : sécurisation des accès, chiffrement, pare-feu, sauvegardes et supervision. Chaque brique est configurée, puis vérifiée par un test (voir [docs/verifications.md](docs/verifications.md)), et **tout le serveur est décrit en code Ansible** : il se reconstruit en une commande.
 
-**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 13 rôles Ansible idempotents · bloqueur de pub par DNS (AdGuard Home) · fail2ban à bans progressifs · AIDE, rkhunter, auditd · image Vaultwarden scannée par Trivy (184 → 9 failles graves) · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
+**En bref** : SSH et HTTPS post-quantiques · autorité de certification interne · 14 rôles Ansible idempotents · bloqueur de pub par DNS (AdGuard Home) · VPN WireGuard · fail2ban à bans progressifs · AIDE, rkhunter, auditd · image Vaultwarden scannée par Trivy (184 → 9 failles graves) · **score Lynis 67 → 82/100** (objectif 90, CIS niveau 2).
 
 ## Environnement
 
@@ -40,7 +40,7 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
   - Certificat de 397 jours avec l'IP en nom alternatif (limite imposée par macOS), renouvelé en relançant le playbook.
 
 ### 3. Pare-feu
-- **ufw** : tout est refusé en entrée par défaut ; seuls 22 (SSH), 80 (redirection) et 443 (HTTPS) sont ouverts.
+- **ufw** : tout est refusé en entrée par défaut ; seuls 22 (SSH), 80 (redirection), 443 (HTTPS) et 51820/udp (WireGuard) sont ouverts.
 - Exception assumée : le port 53 (DNS d'AdGuard Home) est publié par Docker, qui **contourne ufw**. Il est lié à une seule adresse, `192.168.64.2`.
 
 ### 4. Protection contre les intrusions
@@ -91,7 +91,16 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - En phase de test : interrogé à la main avec `dig`. Il servira tout le Wi-Fi une fois le serveur sur une machine allumée en continu.
 - Fichiers : [`adguard/compose.yaml`](adguard/compose.yaml), [`ansible/roles/adguard`](ansible/roles/adguard)
 
-### 10. Durcissement système et détection
+### 10. VPN : WireGuard
+- **Principe** : un tunnel chiffré entre le serveur (`10.8.0.1`) et chaque appareil autorisé (`10.8.0.2` pour le Mac). Chaque machine garde sa clé privée et ne donne que sa clé publique.
+- **Clé privée absente de la configuration** : `PostUp` la lit dans `/etc/wireguard/server.key` au démarrage. Le fichier `wg0.conf` peut donc être publié ici sans rien dévoiler.
+- La clé est générée **sur le serveur**, une seule fois, et n'est lisible que par root. Elle est comprise dans la sauvegarde chiffrée de `/etc`.
+- **Accès limité** : un appareil inconnu ne reçoit aucune réponse, et chaque appareil n'a droit qu'à une seule adresse (`AllowedIPs` en `/32`).
+- En phase de test : tunnel validé entre le Mac et la VM. L'accès depuis l'extérieur attend la migration sur une machine allumée en continu.
+- Limite connue : l'échange de clés de WireGuard n'est pas post-quantique, contrairement à SSH et HTTPS sur ce serveur.
+- Fichiers : [`wireguard/wg0.conf`](wireguard/wg0.conf), [`ansible/roles/wireguard`](ansible/roles/wireguard)
+
+### 11. Durcissement système et détection
 - **Noyau** : une vingtaine de paramètres `sysctl` CIS (adresses noyau masquées, redirections ICMP refusées, paquets suspects journalisés, eBPF réservé à root). Le transfert IP reste actif pour Docker.
 - **Modules bloqués** : stockage USB, FireWire, protocoles DCCP, SCTP, RDS, TIPC.
 - **Mots de passe** : qualité imposée (`pam_pwquality`), expiration à 1 an, umask 027, `/tmp` privé par session.
@@ -102,7 +111,7 @@ Serveur Ubuntu monté pour pratiquer l'administration système et réseau : séc
 - Paquets installés **sans les « recommandés »** quand c'est possible : pas de serveur mail ajouté en douce.
 - Fichiers : [`hardening/`](hardening/)
 
-### 11. Infrastructure as Code : Ansible
+### 12. Infrastructure as Code : Ansible
 Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste d'administration (Mac) en SSH.
 
 | Rôle | Ce qu'il garantit |
@@ -116,6 +125,7 @@ Tout le serveur est décrit dans [`ansible/`](ansible/), piloté depuis le poste
 | `docker` | Paquets Ubuntu ; démon durci (journaux plafonnés, live-restore, no-new-privileges, icc coupé) ; `dockerd --validate` avant redémarrage ; scanner Trivy (dépôt officiel signé) |
 | `vaultwarden` | Fichier compose et conteneur ; recréé seulement si la config change |
 | `adguard` | Dossiers réservés à root, fichier compose et conteneur ; lançable seul avec `--tags adguard` |
+| `wireguard` | Clé privée générée une seule fois, configuration réservée à root, port 51820/udp ouvert, tunnel relancé seulement si la configuration change ; lançable seul avec `--tags wireguard` |
 | `backup` | restic + timer systemd persistant + copie Backblaze B2 ; vérifie que les secrets existent (chmod 600) **sans jamais les versionner** |
 | `hardening` | Recommandations Lynis : SSH renforcé, bannière légale, sysctl CIS, modules bloqués, mots de passe, auditd |
 | `integrity` | AIDE (empreinte des fichiers système, contrôle quotidien) et rkhunter (rootkits), sans paquets superflus |
@@ -133,7 +143,7 @@ ansible-playbook site.yml -K                  # application
 
 **Idempotence vérifiée** : un second passage donne `changed=0`. Les fichiers déployés sont ceux des dossiers du dépôt (une seule source de vérité), et la configuration faite à la main a été reprise sans aucun écart de réglage.
 
-### 12. Audit de sécurité
+### 13. Audit de sécurité
 Score **Lynis** (indice de durcissement) suivi à chaque étape :
 
 | Date | Étape | Score |
@@ -173,7 +183,9 @@ Objectif : **≥ 90/100** et profil **CIS niveau 2**.
 - [x] Remplacer le certificat auto-signé : autorité de certification interne.
 - [x] Bloqueur de pub par DNS : AdGuard Home, testé sur la VM.
 - [ ] AdGuard Home pour tout le Wi-Fi, après la migration ; décrire aussi ses réglages dans Ansible (aujourd'hui faits dans l'interface et sauvegardés).
-- [ ] Migration sur l'IdeaPad 330 (Vaultwarden en usage réel), puis VPN WireGuard et une sonde de disponibilité (Uptime Kuma).
+- [x] VPN WireGuard : tunnel testé entre le Mac et la VM, décrit dans Ansible.
+- [ ] WireGuard depuis l'extérieur (téléphone en 4G), après la migration.
+- [ ] Migration sur l'IdeaPad 330 (Vaultwarden en usage réel), puis une sonde de disponibilité (Uptime Kuma).
 - [ ] Tester la jail fail2ban de Vaultwarden avec de vrais échecs de connexion.
 
 ## Sécurité du dépôt

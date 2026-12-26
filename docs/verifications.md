@@ -205,3 +205,18 @@ Incident : les domaines bloqués répondaient, mais pas les autres (`timed out`)
 - Mac : résolution normale. Serveur : HTTPS vers Quad9 joignable (code 400). Le problème était donc entre AdGuard et son serveur amont.
 - `sudo docker logs --tail 20 adguard` : `upstream_type=bootstrap addr=1.1.1.1:53 ... i/o timeout`. AdGuard ne pouvait pas traduire le nom `cloudflare-dns.com`, faute de réponse sur le port 53 depuis un Wi-Fi public.
 - Correction : serveurs amont en HTTPS désignés par leur adresse IP. Leçon : isoler chaque maillon avant de changer un réglage.
+
+## WireGuard : tunnel VPN (25 et 26/12/2026)
+```sh
+ping -c 4 10.8.0.1      # depuis le Mac, tunnel actif
+sudo wg show            # sur le serveur
+```
+- Ping dans le tunnel : 4 paquets envoyés, 4 reçus, 0 % de perte.
+- Rôle Ansible : essai à blanc `changed=2` (configuration et redémarrage du tunnel), application, puis second passage `ok=6 changed=0 failed=0`.
+- Après le passage d'Ansible : interface `wg0` active, port 51820, clé du Mac enregistrée.
+
+Incident : le tunnel était actif sur le Mac, mais sans poignée de main (données envoyées, aucune reçue).
+- Serveur à l'écoute : `sudo tcpdump -l --immediate-mode -ni enp0s1 udp port 51820`.
+- Paquet témoin envoyé sans WireGuard (`echo test | nc -u -w1 192.168.64.2 51820`) : reçu. Le réseau et le port étaient donc bons.
+- Paquets de l'appli WireGuard : aucun reçu. Le problème venait de l'appli du Mac, qui n'atteint pas une VM hébergée sur le même Mac (défaut signalé par d'autres utilisateurs).
+- Contournement, pour le test seulement : un petit relais UDP sur le Mac (`127.0.0.1:51821` vers `192.168.64.2:51820`). Leçon : un paquet témoin permet de savoir quel côté est en cause.
