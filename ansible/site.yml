@@ -18,6 +18,8 @@
     - vaultwarden
     - role: adguard
       tags: adguard
+    - role: wireguard
+      tags: wireguard
     - backup
     - hardening
     - integrity
