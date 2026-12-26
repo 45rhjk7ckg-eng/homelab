@@ -1,8 +1,32 @@
 # ▄▀█ █▀▀
 # █▀█ █▄▄ >_  amaury chaume · admin sys & réseaux
 
-# Netdata a été installé avec le script officiel (absent des dépôts Ubuntu 26.04).
-# Ici on ne gère que les réglages, clé par clé, sans écraser le reste du fichier.
+# Netdata n'est pas dans les dépôts Ubuntu 26.04 : on ajoute d'abord celui de l'éditeur.
+# Ensuite, on règle clé par clé, sans écraser le reste du fichier.
+- name: Le dépôt Netdata est-il déjà déclaré ?
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list.d/netdata.sources
+  register: netdata_sources
+
+- name: Télécharger le paquet du dépôt Netdata (empreinte vérifiée)
+  ansible.builtin.get_url:
+    url: https://repository.netdata.cloud/repos/repoconfig/ubuntu/resolute/netdata-repo_5-6+ubuntu26.04_all.deb
+    dest: /usr/local/src/netdata-repo.deb
+    checksum: sha256:e4186b7f2392b1aad5b1f1e9c6122945ffe0b4fb734bd2ca2a7fa123fe8c8531
+    mode: "0644"
+  when: not netdata_sources.stat.exists
+
+- name: Déclarer le dépôt Netdata et sa clé
+  ansible.builtin.apt:
+    deb: /usr/local/src/netdata-repo.deb
+  when: not netdata_sources.stat.exists
+
+- name: Installer Netdata
+  ansible.builtin.apt:
+    name: netdata
+    state: present
+    update_cache: "{{ not netdata_sources.stat.exists }}"
+
 - name: Netdata écoute uniquement en local (accès par tunnel SSH)
   community.general.ini_file:
     path: /etc/netdata/netdata.conf

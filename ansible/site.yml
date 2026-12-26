@@ -13,7 +13,8 @@
     - updates
     - fail2ban
     - nginx
-    - netdata
+    - role: netdata
+      tags: netdata
     - docker
     - vaultwarden
     - role: adguard
